@@ -4,6 +4,7 @@ export type Member = {
   id: string;
   name: string;
   animal: number;
+  name_number?: number | null;
   muted: boolean;
   active: boolean;
 };
@@ -164,10 +165,14 @@ export const animals = [
   "🐭 Maus",
 ];
 export function label(m: Member) {
-  const animal =
+  if (m.name)
+    return m.name_number && m.name_number > 1
+      ? m.name + " " + m.name_number
+      : m.name;
+  return (
     animals[m.animal % animals.length] +
     (m.animal >= animals.length
       ? " " + (1 + Math.floor(m.animal / animals.length))
-      : "");
-  return m.name ? m.name + " · " + animal : animal;
+      : "")
+  );
 }

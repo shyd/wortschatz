@@ -1,6 +1,10 @@
 import { test, expect, devices } from "@playwright/test";
 
-test.use({ ...devices["iPad (gen 7)"], defaultBrowserType: "chromium" });
+test.use({
+  ...devices["iPad (gen 7)"],
+  defaultBrowserType: "chromium",
+  colorScheme: "dark",
+});
 test("Zettel ziehen, mit zwei Fingern zoomen und die gefrorene Tafel verschieben", async ({
   page,
   context,
@@ -89,7 +93,6 @@ test("Zettel ziehen, mit zwei Fingern zoomen und die gefrorene Tafel verschieben
     expect((await note.boundingBox())!.x).toBeCloseTo(screenX - 50, 0);
     expect(await pos()).toBe(before - 65);
     await page.setViewportSize({ width: 1024, height: 768 });
-    await page.getByLabel("Tafelmenü").tap();
     await expect(
       page.getByRole("button", { name: "Vergrößern" }),
     ).toBeVisible();
@@ -108,17 +111,31 @@ test("Zettel ziehen, mit zwei Fingern zoomen und die gefrorene Tafel verschieben
       .locator("strong")
       .innerText();
     await expect(page.getByText(animal, { exact: true })).toHaveCount(0);
+    await expect(
+      page.getByRole("button", { name: "Neueste zuerst" }),
+    ).toBeDisabled();
+    await page.getByRole("button", { name: "Namen aufdecken" }).tap();
+    await expect(note.locator("small")).toHaveText(animal);
+    await expect(note.locator("small")).toHaveCSS("color", "rgb(52, 78, 64)");
+    await page.getByRole("button", { name: "Namen ausblenden" }).tap();
     await expect(page.locator(".zoomValue")).toHaveText("200 %");
     const landscape = (await board.boundingBox())!;
     expect(landscape.x).toBe(0);
     expect(landscape.width).toBe(1024);
-    expect(landscape.y).toBeLessThan(80);
+    expect(landscape.y).toBeLessThan(150);
     expect(landscape.y + landscape.height).toBeCloseTo(768, 0);
     await page.getByRole("button", { name: "Alles zeigen" }).tap();
     await expect(page.locator(".zoomValue")).toHaveText("100 %");
     await note.tap();
     await expect(page.getByRole("dialog")).toBeVisible();
     await page.getByRole("button", { name: "Schließen", exact: true }).tap();
+    await page.getByRole("button", { name: "Vollbild einschalten" }).tap();
+    await expect
+      .poll(() => page.evaluate(() => Boolean(document.fullscreenElement)))
+      .toBe(true);
+    await page.getByRole("button", { name: "Tafelansicht verlassen" }).tap();
+    await expect(page.locator(".project")).toHaveCount(0);
+    expect(await page.evaluate(() => document.fullscreenElement)).toBeNull();
     await page.reload();
     await page.getByRole("button", { name: "Zettelwand" }).tap();
     await expect.poll(pos).toBe(before - 65);

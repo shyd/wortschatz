@@ -41,12 +41,14 @@ export default function Board({
   entries,
   members,
   show,
+  showNames,
   zoomHost,
   act,
 }: {
   entries: Entry[];
   members: Member[];
   show: boolean;
+  showNames: boolean;
   zoomHost: HTMLElement | null;
   act: Act;
 }) {
@@ -288,22 +290,24 @@ export default function Board({
       </button>
     </div>
   );
+  const controls = (
+    <div className="boardtools">
+      {zoomControls}
+      <button
+        className="secondary"
+        onClick={() => {
+          autoFit.current = true;
+          fit();
+        }}
+      >
+        <Scan size={17} />
+        Alles zeigen
+      </button>
+    </div>
+  );
   return (
     <>
-      {show && zoomHost && createPortal(zoomControls, zoomHost)}
-      <div className="boardtools">
-        {!show && zoomControls}
-        <button
-          className="secondary"
-          onClick={() => {
-            autoFit.current = true;
-            fit();
-          }}
-        >
-          <Scan size={17} />
-          Alles zeigen
-        </button>
-      </div>
+      {show ? zoomHost && createPortal(controls, zoomHost) : controls}
       <div
         className="board"
         ref={view}
@@ -349,7 +353,7 @@ export default function Board({
                 }}
               >
                 <span>{e.body}</span>
-                {!show && author && <small>{label(author)}</small>}
+                {showNames && author && <small>{label(author)}</small>}
               </button>
             );
           })}

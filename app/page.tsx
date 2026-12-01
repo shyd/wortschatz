@@ -121,11 +121,16 @@ export default function Home() {
                 <label className="check">
                   <input
                     type="checkbox"
+                    aria-describedby="name-mode-hint"
                     checked={named}
                     onChange={(e) => setNamed(e.target.checked)}
                   />{" "}
                   Kinder geben ihren Vornamen ein
                 </label>
+                <small id="name-mode-hint" className="nameModeHint">
+                  Mit Häkchen verwenden die Kinder ihren Vornamen. Ohne Häkchen
+                  bekommen sie einen Tiernamen.
+                </small>
                 <button disabled={busy || !motto.trim()}>Kiste öffnen</button>
               </form>
             ) : (

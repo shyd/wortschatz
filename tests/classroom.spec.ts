@@ -39,10 +39,16 @@ test("Schatzkiste in getrennten Lehrkraft- und Kinderbrowsern", async ({
     expect(box.x + box.width).toBeLessThanOrEqual(size.width);
     expect(box.y + box.height).toBeLessThanOrEqual(size.height);
     await expect(
-      qrDialog.getByRole("button", { name: "Schließen" }),
+      qrDialog.getByRole("button", { name: "Schließen", exact: true }),
     ).toBeInViewport();
   }
-  await qrDialog.getByRole("button", { name: "Schließen" }).tap();
+  await largeQr.tap();
+  await expect(qrDialog).toHaveCount(0);
+  await enlarge.click();
+  await largeQr.click();
+  await expect(qrDialog).toHaveCount(0);
+  await enlarge.tap();
+  await qrDialog.getByRole("button", { name: "Schließen", exact: true }).tap();
   await expect(qrDialog).toHaveCount(0);
   await enlarge.focus();
   await page.keyboard.press("Enter");
@@ -107,15 +113,19 @@ test("Schatzkiste in getrennten Lehrkraft- und Kinderbrowsern", async ({
     .locator("strong")
     .innerText();
   await expect(page.getByText(animal, { exact: true })).toHaveCount(0);
-  page.on("dialog", async (d) => {
-    await d.accept();
-  });
-  await page.getByLabel("Tafelmenü").tap();
+  await page.getByRole("button", { name: "Namen aufdecken" }).tap();
+  await expect(page.getByText(animal, { exact: true }).first()).toBeVisible();
+  await page.getByRole("button", { name: "Namen ausblenden" }).tap();
+  await expect(page.getByText(animal, { exact: true })).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: "Vollbild einschalten" }),
   ).toHaveCount(0);
-  await page.getByLabel("Sortieren nach").selectOption("word");
-  await page.getByRole("button", { name: "Tafelansicht verlassen" }).click();
+  await page.getByRole("button", { name: "Neueste zuerst" }).tap();
+  await expect(page.getByRole("button", { name: "A–Z" })).toBeVisible();
+  await expect(page.locator(".words article").first()).toContainText("Moos");
+  await page.getByRole("button", { name: "Tafelansicht verlassen" }).tap();
+  await expect(page.locator(".project")).toHaveCount(0);
+  page.on("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Zettelwand" }).click();
   const note = page.locator(".note").first();
   await note.scrollIntoViewIfNeeded();
@@ -211,9 +221,8 @@ test("Private Leitung wiederfinden und zwei Kinder mit gleichem Vornamen untersc
         child.getByText("Du schreibst als").locator("strong").innerText(),
       ),
     );
-    expect(new Set(labels).size).toBe(2);
+    expect(labels).toEqual(["Mia", "Mia 2"]);
     for (const label of labels) {
-      expect(label).toMatch(/^Mia · .+/);
       await expect(
         page.locator(".member").getByText(label, { exact: true }),
       ).toBeVisible();

@@ -149,17 +149,13 @@ h2 {
   text-decoration: none;
   letter-spacing: -0.05em;
 }
-.logo,
 .tile {
   display: inline-grid;
   place-items: center;
   border-radius: 13px;
 }
-.logo {
-  color: white;
-  background: var(--green);
-  width: 40px;
-  height: 40px;
+.brand img {
+  flex: none;
 }
 .themeSwitch {
   display: inline-flex;
@@ -197,7 +193,7 @@ h2 {
   color: var(--gold);
 }
 .home {
-  padding-block: 32px 56px;
+  padding-block: 16px 56px;
 }
 .hero {
   overflow: hidden;
@@ -402,6 +398,11 @@ button:disabled {
   gap: 9px;
   margin: 12px 0;
 }
+.nameModeHint {
+  display: block;
+  color: var(--muted);
+  margin-bottom: 12px;
+}
 .check input {
   min-height: 18px;
   width: 18px;
@@ -414,14 +415,14 @@ button:disabled {
 }
 .narrow {
   max-width: 580px;
-  margin-top: 40px;
+  margin-top: 16px;
 }
 .roomTitle {
-  margin: 28px 0 20px;
+  margin: 14px 0 16px;
 }
 .roomTitle h1 {
   margin: 6px 0;
-  font-size: clamp(1.9rem, 4vw, 3.4rem);
+  font-size: clamp(1.55rem, 4vw, 3rem);
 }
 .teacherGrid {
   display: grid;
@@ -450,7 +451,7 @@ button:disabled {
   width: min(42%, 190px);
   flex-direction: column;
   padding: 4px 4px 10px;
-  gap: 0;
+  gap: 8px;
   cursor: zoom-in;
 }
 .qrPreview img {
@@ -470,8 +471,9 @@ button:disabled {
   max-height: none;
   margin: 0;
   border: 0;
-  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
-    max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  padding: max(12px, env(safe-area-inset-top))
+    max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom))
+    max(12px, env(safe-area-inset-left));
   background: white;
   color: #193d34;
   color-scheme: light;
@@ -491,7 +493,17 @@ button:disabled {
   font: 800 clamp(1.2rem, 3vw, 2rem) var(--display);
   letter-spacing: 0.1em;
 }
-.qrDialog img {
+.qrDismiss {
+  display: block;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: zoom-out;
+}
+.qrDismiss img {
+  display: block;
   width: 100%;
   height: 100%;
   object-fit: contain;
@@ -552,8 +564,7 @@ body:has(.qrDialog[open]) {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.words small,
-.note small {
+.words small {
   display: block;
   color: var(--muted);
 }
@@ -621,6 +632,8 @@ h2 small {
   white-space: pre-wrap;
 }
 .note small {
+  display: block;
+  color: #344e40;
   font-size: 0.82rem;
 }
 .n0 {
@@ -770,10 +783,10 @@ main.project {
   position: relative;
 }
 .project .sectionHead {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   flex: none;
-  justify-content: flex-end;
-  align-items: center;
-  flex-wrap: nowrap;
+  align-items: start;
   gap: 8px;
   padding: 6px 12px;
   border-bottom: 1px solid var(--line);
@@ -781,9 +794,8 @@ main.project {
   z-index: 3;
 }
 .project .sectionHead h1 {
-  flex: 1;
-  min-width: 0;
   margin: 0;
+  align-self: center;
   font-size: clamp(1.25rem, 2.1vw, 1.8rem);
   line-height: 1.15;
 }
@@ -793,15 +805,18 @@ main.project {
   gap: 8px;
 }
 .project .collectionActions {
-  flex: none;
+  grid-column: 1 / -1;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.project .collectionActions button {
+  padding-inline: 9px;
 }
 .project .switch {
   flex-shrink: 0;
   padding: 2px;
 }
-.project button,
-.tafelMenu summary,
-.project select {
+.project button {
   min-width: 44px;
   min-height: 44px;
 }
@@ -819,72 +834,21 @@ main.project {
   font-size: clamp(1.1rem, 2vw, 1.55rem);
 }
 .project .boardtools {
-  position: absolute;
-  right: 12px;
-  bottom: 12px;
-  z-index: 2;
   margin: 0;
 }
-.project .boardtools button,
-.tafelMenuPanel {
-  box-shadow: 0 3px 14px #18352c24;
-}
-.project .freezeButton[aria-pressed="true"] {
+.project .freezeButton[aria-pressed="true"],
+.project .revealButton[aria-pressed="true"] {
   background: var(--green);
   color: white;
 }
-.tafelMenu {
-  position: relative;
+.tafelActions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 6px;
 }
-.tafelMenu summary {
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  display: grid;
-  place-items: center;
-  cursor: pointer;
-  list-style: none;
-}
-.tafelMenu summary::-webkit-details-marker {
-  display: none;
-}
-.tafelMenu summary:focus-visible {
-  outline: 3px solid var(--focus);
-  outline-offset: 2px;
-}
-.tafelMenuPanel {
-  position: absolute;
-  right: 0;
-  top: calc(100% + 6px);
-  display: grid;
-  gap: 8px;
-  width: max-content;
-  max-width: calc(100vw - 24px);
-  max-height: calc(100dvh - 135px);
-  overflow: auto;
-  padding: 12px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: var(--surface);
-}
-.tafelMenuPanel .sort {
-  display: grid;
+.tafelActions p {
   margin: 0;
-}
-.tafelMenuPanel .zoomControls {
-  justify-content: center;
-}
-@media (orientation: portrait), (max-width: 700px) {
-  .project .sectionHead {
-    flex-wrap: wrap;
-    justify-content: flex-start;
-    gap: 5px;
-  }
-  .project .sectionHead h1 {
-    flex: 1 1 max-content;
-  }
-  .project .collectionActions {
-    margin-left: auto;
-  }
 }
 @media (max-width: 440px) {
   .project .sectionHead {

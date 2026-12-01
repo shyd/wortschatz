@@ -9,6 +9,8 @@ import {
 } from "react";
 import {
   Clipboard,
+  Eye,
+  EyeOff,
   Grid2X2,
   List,
   Monitor,
@@ -32,9 +34,15 @@ import {
 } from "../lib/client";
 import type { Act } from "./room";
 import Board from "./board";
-import TafelMenu from "./tafel-menu";
+import TafelActions from "./tafel-actions";
 import { Header } from "./chrome";
-type Rows = { entries: Entry[]; members: Member[]; show: boolean; act: Act };
+type Rows = {
+  entries: Entry[];
+  members: Member[];
+  show: boolean;
+  showNames: boolean;
+  act: Act;
+};
 function InviteLink({ url }: { url: string }) {
   const [message, setMessage] = useState("");
 
@@ -104,7 +112,7 @@ class WordList extends Component<Rows> {
             <article id={"w" + e.id} key={e.id}>
               <div>
                 <strong>{e.body}</strong>
-                {!this.props.show && m && <small>{label(m)}</small>}
+                {this.props.showNames && m && <small>{label(m)}</small>}
               </div>
               {!this.props.show && (
                 <button
@@ -139,6 +147,8 @@ export default function Teacher({
   const [tab, setTab] = useState("list"),
     [sort, setSort] = useState("time"),
     [show, setShow] = useState(false),
+    [revealed, setRevealed] = useState(false),
+    [presentationSort, setPresentationSort] = useState("time"),
     [frozen, setFrozen] = useState<{ round: number; ids: Set<string> } | null>(
       null,
     ),
@@ -167,10 +177,12 @@ export default function Teacher({
     const m = room.members.find((x) => x.id === id);
     return m ? label(m) : "";
   };
+  const order = show ? presentationSort : sort;
+  const showNames = !show || revealed;
   const sorted = [...entries].sort((a, b) =>
-    sort === "word"
+    order === "word"
       ? a.body.localeCompare(b.body, "de")
-      : sort === "author" && !show
+      : order === "author"
         ? memberName(a.member).localeCompare(memberName(b.member), "de")
         : b.created.localeCompare(a.created),
   );
@@ -182,13 +194,10 @@ export default function Teacher({
   const sortControl = (
     <label className="sort">
       Sortieren nach{" "}
-      <select
-        value={show && sort === "author" ? "time" : sort}
-        onChange={(e) => setSort(e.target.value)}
-      >
+      <select value={sort} onChange={(e) => setSort(e.target.value)}>
         <option value="time">Eingang · neueste zuerst</option>
         <option value="word">Wort · A bis Z</option>
-        {!show && <option value="author">Absender</option>}
+        <option value="author">Absender</option>
       </select>
     </label>
   );
@@ -290,7 +299,14 @@ export default function Teacher({
                           <X size={18} /> Schließen
                         </button>
                       </div>
-                      <img alt="QR-Code zum Beitreten" src={qr} />
+                      <button
+                        type="button"
+                        className="qrDismiss"
+                        aria-label="QR-Großansicht schließen"
+                        onClick={() => qrDialog.current?.close()}
+                      >
+                        <img alt="QR-Code zum Beitreten" src={qr} />
+                      </button>
                     </dialog>
                   </>
                 )}
@@ -392,7 +408,17 @@ export default function Teacher({
             <section className="panel">
               <div className="sectionHead">
                 {show ? (
-                  <h1>{room.motto}</h1>
+                  <>
+                    <h1>{room.motto}</h1>
+                    <TafelActions
+                      surface={surface}
+                      onLeave={() => {
+                        setShow(false);
+                        setFrozen(null);
+                        setRevealed(false);
+                      }}
+                    />
+                  </>
                 ) : (
                   <h2>
                     Wortsammlung <small>{entries.length}</small>
@@ -440,19 +466,28 @@ export default function Teacher({
                             : "Einfrieren"}
                         </span>
                       </button>
-                      <TafelMenu
-                        surface={surface}
-                        onLeave={() => {
-                          setShow(false);
-                          setFrozen(null);
-                        }}
+                      <button
+                        className="secondary"
+                        disabled={tab === "board"}
+                        onClick={() =>
+                          setPresentationSort(
+                            presentationSort === "time" ? "word" : "time",
+                          )
+                        }
                       >
-                        {tab === "list" ? (
-                          sortControl
-                        ) : (
-                          <div ref={setZoomHost} />
-                        )}
-                      </TafelMenu>
+                        {presentationSort === "time" ? "Neueste zuerst" : "A–Z"}
+                      </button>
+                      <button
+                        className="secondary revealButton"
+                        aria-pressed={revealed}
+                        onClick={() => setRevealed(!revealed)}
+                      >
+                        {revealed ? <EyeOff size={18} /> : <Eye size={18} />}
+                        {revealed ? "Namen ausblenden" : "Namen aufdecken"}
+                      </button>
+                      {tab === "board" && (
+                        <div ref={setZoomHost} className="tafelZoom" />
+                      )}
                     </>
                   )}
                 </div>
@@ -476,17 +511,19 @@ export default function Teacher({
                   members={room.members}
                   zoomHost={zoomHost}
                   show={show}
+                  showNames={showNames}
                   act={act}
                 />
               ) : (
                 <>
                   {!show && sortControl}
                   <WordList
-                    key={sort}
+                    key={order}
                     entries={sorted}
                     members={room.members}
                     act={act}
                     show={show}
+                    showNames={showNames}
                   />
                 </>
               )}

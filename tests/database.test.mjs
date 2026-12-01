@@ -1,0 +1,102 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { database } from "./db.mjs";
+test("Unterrichtsrunde mit 30 Kindern, Rollen, Wiederverbindung und Löschung", async () => {
+  const { db, call } = await database();
+  try {
+    const teacher = await call("create", { motto: "Im Wald", named: false });
+    const { code } = teacher;
+    const kids = Array.from({ length: 30 }, () => ({
+      code,
+      secret: crypto.randomUUID(),
+    }));
+    const members = await Promise.all(kids.map((k) => call("join", k)));
+    assert.equal(new Set(members.map((r) => r.members[0].animal)).size, 30);
+    const send = kids.map((k, i) => ({
+      ...k,
+      body: "Wald " + i,
+      id: crypto.randomUUID(),
+      round: 1,
+    }));
+    await Promise.all(send.map((p) => call("submit", p)));
+    await call("submit", send[0]);
+    const room = await call("read", teacher);
+    assert.equal(room.entries.length, 30);
+    assert.equal(new Set(room.entries.map((e) => e.x + "," + e.y)).size, 30);
+    assert.equal((await call("read", kids[0])).entries.length, 1);
+    assert.equal((await call("read", kids[0])).members.length, 1);
+    await assert.rejects(call("delete", kids[0]), /DENIED/);
+    await assert.rejects(call("read", { code }), /DENIED/);
+    assert.deepEqual(await call("info", { code }), {
+      motto: "Im Wald",
+      named: false,
+    });
+    await call("mute", { ...teacher, id: members[0].me, muted: true });
+    await assert.rejects(
+      call("submit", { ...send[0], id: crypto.randomUUID() }),
+      /MUTED/,
+    );
+    await call("move", { ...teacher, id: send[1].id, x: -600, y: -300 });
+    assert.equal((await call("read", kids[1])).entries[0].x, -600);
+    await call("remove", { ...teacher, id: send[1].id });
+    assert.equal((await call("read", kids[1])).entries.length, 0);
+    await call("motto", { ...teacher, motto: "Am See" });
+    await call("clear", { ...teacher, round: 1 });
+    const next = await call("read", teacher);
+    assert.equal(next.round, 2);
+    assert.equal(next.motto, "Am See");
+    assert.equal(next.entries.length, 0);
+    assert.equal(next.members.length, 30);
+    const firstChild = next.members.find(
+      (member) => member.id === members[0].me,
+    );
+    assert.equal(firstChild.muted, true);
+    assert.equal(firstChild.animal, members[0].members[0].animal);
+    await assert.rejects(call("submit", send[1]), /ROUND/);
+    await call("leave", kids[1]);
+    await assert.rejects(call("read", kids[1]), /DENIED/);
+    await call("delete", teacher);
+    await assert.rejects(call("open", kids[0]), /GONE/);
+    const named = await call("create", { named: true, motto: "Reime" });
+    const kid = { code: named.code, secret: crypto.randomUUID() };
+    await assert.rejects(call("join", kid), /NAME/);
+    const first = await call("join", { ...kid, name: "Mia" });
+    assert.equal((await call("join", { ...kid, name: "Mia" })).me, first.me);
+    await db.query(
+      "update wortschatz.rooms set touched=now()-interval '91 days'",
+    );
+    await assert.rejects(call("info", named), /GONE/);
+  } finally {
+    await db.close();
+  }
+});
+
+test("Jede Kiste verlost alle 32 Tiere einmal pro Durchgang", async () => {
+  const { db, call } = await database();
+  try {
+    const orders = [];
+    for (let room = 0; room < 2; room++) {
+      const { code } = await call("create", { motto: "Tiere", named: false });
+      const order = [];
+      for (let i = 0; i < 64; i++) {
+        const kid = { code, secret: crypto.randomUUID() };
+        const joined = await call("join", kid);
+        order.push(joined.members[0].animal);
+        if (i === 0) {
+          assert.equal((await call("join", kid)).members[0].animal, order[0]);
+          await call("leave", kid);
+        }
+      }
+      for (const start of [0, 32]) {
+        assert.deepEqual(
+          order.slice(start, start + 32).sort((a, b) => a - b),
+          Array.from({ length: 32 }, (_, i) => start + i),
+        );
+      }
+      orders.push(order.slice(0, 32));
+    }
+    assert.notDeepEqual(orders[0], orders[1]);
+  } finally {
+    await db.close();
+  }
+});

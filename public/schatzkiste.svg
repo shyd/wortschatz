@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="230" viewBox="0 0 360 230" role="img" aria-labelledby="title">
+  <title id="title">Aus einer geöffneten Schatzkiste schauen die Wörter Wald, Sonne und Meer.</title>
+  <ellipse cx="184" cy="205" rx="123" ry="11" fill="#43694b" opacity=".13"/>
+  <g stroke="#314e41" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round">
+    <!-- Geöffneter Deckel mit Innenfutter und Messingscharnieren -->
+    <path d="M78 113 63 67Q62 59 70 57L226 39Q232 38 236 44L255 94 235 114Z" fill="#db9359"/>
+    <path d="m85 105-12-38 152-18 16 43Z" fill="#9a5943"/>
+    <path d="m84 71 136-16m-132 27 135-16" stroke="#d28c5e" stroke-width="2"/>
+    <path d="m97 108-12-43 11-2 12 43m102-13-14-42 10-1 16 43" fill="#ebbf6a"/>
+    <path d="m65 126 35-27 159-18 30 44-40 30Z" fill="#eab670"/>
+    <path d="m80 125 28-18 146-16 19 31-35 22Z" fill="#644a3f"/>
+    <!-- Wortkarten mit leicht versetzten Winkeln -->
+    <g transform="rotate(-14 124 100)">
+      <rect x="85" y="68" width="77" height="57" rx="6" fill="#f38d79"/>
+      <path d="M97 112h36" stroke="#ae544d" stroke-width="2"/>
+      <text x="119" y="101" text-anchor="middle" font-family="Trebuchet MS, DejaVu Sans, sans-serif" font-size="19" font-weight="bold" stroke="none" fill="#353f36">Wald</text>
+    </g>
+    <g transform="rotate(7 178 70)">
+      <rect x="137" y="29" width="82" height="63" rx="6" fill="#ffe287"/>
+      <path d="M149 76h43" stroke="#bc903f" stroke-width="2"/>
+      <text x="178" y="61" text-anchor="middle" font-family="Trebuchet MS, DejaVu Sans, sans-serif" font-size="19" font-weight="bold" stroke="none" fill="#353f36">Sonne</text>
+    </g>
+    <g transform="rotate(15 230 102)">
+      <rect x="192" y="74" width="77" height="56" rx="6" fill="#a2d9cb"/>
+      <path d="M204 117h32" stroke="#4a907e" stroke-width="2"/>
+      <text x="230" y="106" text-anchor="middle" font-family="Trebuchet MS, DejaVu Sans, sans-serif" font-size="19" font-weight="bold" stroke="none" fill="#353f36">Meer</text>
+    </g>
+    <!-- Korpus aus drei breiten Holzplanken -->
+    <path d="m65 126 173 15 51-24-8 66-46 24-160-14Z" fill="#d69355"/>
+    <path d="m238 141 51-24-8 66-46 24Z" fill="#b17747"/>
+    <path d="m68 143 169 15 49-24m-214 37 164 15 47-23" fill="none" stroke-width="2.5"/>
+    <path d="m65 124 173 14 51-24-1 11-50 24-172-15Z" fill="#f0c985"/>
+    <path d="m81 136 12 1 7 58-12-1Zm127 11 12 1-1 57-12-1Z" fill="#f3c368"/>
+    <path d="m145 139 22 2-1 18q-1 8-11 7t-10-10Z" fill="#ffdc89"/>
+    <path d="m156 150-.2 6" stroke-width="4"/>
+    <g fill="#815b40" stroke="none">
+      <circle cx="88" cy="142" r="1.8"/><circle cx="93" cy="189" r="1.8"/>
+      <circle cx="214" cy="153" r="1.8"/><circle cx="213" cy="198" r="1.8"/>
+    </g>
+    <g fill="none" stroke="#a76f46" stroke-width="2">
+      <path d="M109 152c11 3 16 1 24 3m39 21c9-4 18 3 25-1m-83 9c8-2 12 3 18 1"/>
+    </g>
+  </g>
+  <g fill="#efbb4e" stroke="#314e41" stroke-width="1.8" stroke-linejoin="round">
+    <path d="m44 83 3 8 8 3-8 3-3 9-3-9-8-3 8-3Z"/>
+    <path d="m282 43 3 9 8 3-8 3-3 9-3-9-8-3 8-3Z"/>
+  </g>
+  <g fill="none" stroke="#57977e" stroke-width="3.6" stroke-linecap="round">
+    <path d="m113 40-5-7m16 2-1-8m172 123 7-3"/>
+  </g>
+</svg>

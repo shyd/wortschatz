@@ -1,12 +1,36 @@
 @import "@fontsource-variable/dm-sans/wght.css";
 @import "@fontsource-variable/nunito/wght.css";
 :root {
+  color-scheme: light;
   --ink: #193d34;
   --green: #256953;
   --mint: #e3f0dc;
   --line: #d9dfd3;
   --soft: #f7f8f1;
   --muted: #53685e;
+  --surface: #fffefa;
+  --field: white;
+  --field-border: #a8b8ac;
+  --gold: #a8791d;
+  --hero: #e6efdd;
+  --hero-border: #d1dfc7;
+  --hero-copy: #496d54;
+  --accent: #347756;
+  --peach: #fae1cc;
+  --peach-ink: #955a2b;
+  --tile-mint: #dcebdc;
+  --tile-mint-ink: #347253;
+  --focus: #dd991b;
+  --disabled: #dde3dc;
+  --disabled-ink: #5d6e65;
+  --secondary: #f1f6ed;
+  --secondary-ink: #275e49;
+  --secondary-border: #cbdcc9;
+  --danger: #f8ede8;
+  --danger-ink: #8a3e2e;
+  --board: #f4f4e9;
+  --board-dot: #bfccba;
+  --notice: #ffedbd;
   --display: "Nunito Variable", ui-rounded, sans-serif;
   color: var(--ink);
   font:
@@ -14,6 +38,72 @@
     system-ui,
     sans-serif;
   background: var(--soft);
+}
+:root[data-design="dark"] {
+  color-scheme: dark;
+  --ink: #edf5ec;
+  --green: #32775e;
+  --mint: #283f34;
+  --line: #3b5549;
+  --soft: #12231d;
+  --muted: #b1c6b8;
+  --surface: #1b3027;
+  --field: #152820;
+  --field-border: #688577;
+  --gold: #f0c470;
+  --hero: #233d30;
+  --hero-border: #405d4c;
+  --hero-copy: #bfd3c2;
+  --accent: #a2d8b7;
+  --peach: #59392b;
+  --peach-ink: #ffd2ad;
+  --tile-mint: #294a3a;
+  --tile-mint-ink: #b5e3c3;
+  --focus: #f0c470;
+  --disabled: #36473e;
+  --disabled-ink: #adbbb1;
+  --secondary: #293e34;
+  --secondary-ink: #d8eee0;
+  --secondary-border: #506e60;
+  --danger: #492d28;
+  --danger-ink: #ffbca8;
+  --board: #172c23;
+  --board-dot: #365345;
+  --notice: #514025;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-design]) {
+    color-scheme: dark;
+    --ink: #edf5ec;
+    --green: #32775e;
+    --mint: #283f34;
+    --line: #3b5549;
+    --soft: #12231d;
+    --muted: #b1c6b8;
+    --surface: #1b3027;
+    --field: #152820;
+    --field-border: #688577;
+    --gold: #f0c470;
+    --hero: #233d30;
+    --hero-border: #405d4c;
+    --hero-copy: #bfd3c2;
+    --accent: #a2d8b7;
+    --peach: #59392b;
+    --peach-ink: #ffd2ad;
+    --tile-mint: #294a3a;
+    --tile-mint-ink: #b5e3c3;
+    --focus: #f0c470;
+    --disabled: #36473e;
+    --disabled-ink: #adbbb1;
+    --secondary: #293e34;
+    --secondary-ink: #d8eee0;
+    --secondary-border: #506e60;
+    --danger: #492d28;
+    --danger-ink: #ffbca8;
+    --board: #172c23;
+    --board-dot: #365345;
+    --notice: #514025;
+  }
 }
 * {
   box-sizing: border-box;
@@ -29,7 +119,7 @@ a {
   margin-inline: auto;
 }
 header {
-  background: #fffefa;
+  background: var(--surface);
   border-bottom: 1px solid var(--line);
 }
 .top,
@@ -48,8 +138,10 @@ h2 {
   align-items: center;
 }
 .top {
-  height: 72px;
-  justify-content: space-between;
+  min-height: 72px;
+  gap: 8px 18px;
+  flex-wrap: wrap;
+  padding-block: 8px;
 }
 .brand {
   font: 900 1.65rem var(--display);
@@ -69,6 +161,31 @@ h2 {
   width: 40px;
   height: 40px;
 }
+.themeSwitch {
+  display: inline-flex;
+  flex: none;
+  gap: 2px;
+  margin: 0 0 0 auto;
+  padding: 3px;
+  border: 1px solid var(--secondary-border);
+  border-radius: 999px;
+  background: var(--secondary);
+}
+.themeSwitch button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--secondary-ink);
+}
+.themeSwitch button:hover {
+  background: var(--surface);
+}
+.themeSwitch button[aria-pressed="true"] {
+  background: var(--green);
+  color: white;
+}
 .tag {
   text-decoration: none;
   min-height: 44px;
@@ -77,7 +194,7 @@ h2 {
   font-size: 0.91rem;
 }
 .tag svg {
-  color: #a8791d;
+  color: var(--gold);
 }
 .home {
   padding-block: 32px 56px;
@@ -86,8 +203,8 @@ h2 {
   overflow: hidden;
   isolation: isolate;
   position: relative;
-  background: #e6efdd;
-  border: 1px solid #d1dfc7;
+  background: var(--hero);
+  border: 1px solid var(--hero-border);
   border-radius: 24px;
   display: grid;
   grid-template-columns: 1.1fr 0.9fr;
@@ -116,7 +233,7 @@ h2 {
   max-height: 280px;
 }
 .eyebrow {
-  color: #496d54;
+  color: var(--hero-copy);
   font-size: 0.72rem;
   letter-spacing: 0.17em;
   font-weight: 800;
@@ -129,7 +246,7 @@ h2 {
 }
 .hero em {
   font-style: normal;
-  color: #347756;
+  color: var(--accent);
 }
 .hero p {
   max-width: 430px;
@@ -144,7 +261,7 @@ h2 {
   margin: 24px 0;
 }
 .panel {
-  background: #fffefa;
+  background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 20px;
   padding: clamp(20px, 2.7vw, 32px);
@@ -155,12 +272,12 @@ h2 {
   height: 44px;
 }
 .peach {
-  background: #fae1cc;
-  color: #955a2b;
+  background: var(--peach);
+  color: var(--peach-ink);
 }
 .mint {
-  background: #dcebdc;
-  color: #347253;
+  background: var(--tile-mint);
+  color: var(--tile-mint-ink);
 }
 h1,
 h2,
@@ -214,8 +331,8 @@ textarea,
 select {
   font: inherit;
   color: var(--ink);
-  border: 1px solid #a8b8ac;
-  background: white;
+  border: 1px solid var(--field-border);
+  background: var(--field);
   border-radius: 9px;
   padding: 10px 12px;
   min-height: 46px;
@@ -253,19 +370,19 @@ a:focus-visible,
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible {
-  outline: 3px solid #dd991b;
+  outline: 3px solid var(--focus);
   outline-offset: 3px;
 }
 button:disabled {
-  background: #dde3dc;
-  color: #5d6e65;
+  background: var(--disabled);
+  color: var(--disabled-ink);
   cursor: default;
 }
 .secondary,
 .savedLink {
-  background: #f1f6ed;
-  color: #275e49;
-  border-color: #cbdcc9;
+  background: var(--secondary);
+  color: var(--secondary-ink);
+  border-color: var(--secondary-border);
 }
 .selected,
 .switch button[aria-pressed="true"] {
@@ -274,12 +391,12 @@ button:disabled {
 }
 .link,
 .icon {
-  color: var(--green);
+  color: var(--accent);
   background: transparent;
 }
 .danger {
-  background: #f8ede8;
-  color: #8a3e2e;
+  background: var(--danger);
+  color: var(--danger-ink);
 }
 .check {
   gap: 9px;
@@ -356,7 +473,8 @@ button:disabled {
   padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
     max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
   background: white;
-  color: var(--ink);
+  color: #193d34;
+  color-scheme: light;
 }
 .qrDialog[open] {
   display: grid;
@@ -476,8 +594,8 @@ h2 small {
   -webkit-touch-callout: none;
   cursor: grab;
   height: clamp(330px, 55dvh, 680px);
-  background-color: #f4f4e9;
-  background-image: radial-gradient(#bfccba 1.2px, transparent 1.2px);
+  background-color: var(--board);
+  background-image: radial-gradient(var(--board-dot) 1.2px, transparent 1.2px);
   background-size: 16px 16px;
   border-radius: 12px;
 }
@@ -488,7 +606,7 @@ h2 small {
   align-items: flex-start;
   justify-content: space-between;
   flex-direction: column;
-  color: var(--ink);
+  color: #193d34;
   font: 750 1.16rem var(--display);
   box-shadow: 0 3px 4px #29442320;
   text-align: left;
@@ -530,7 +648,7 @@ h2 small {
 }
 .notice,
 [role="alert"] {
-  background: #ffedbd;
+  background: var(--notice);
   border-radius: 8px;
   padding: 10px;
   margin: 10px 0;
@@ -540,7 +658,7 @@ h2 small {
 }
 .childGrid [aria-live] {
   margin-top: 10px;
-  color: var(--green);
+  color: var(--accent);
 }
 @media (orientation: landscape) and (min-width: 850px) {
   .teacherGrid:has(nav) {
@@ -564,7 +682,7 @@ h2 small {
     width: calc(100% - 28px);
   }
   .top {
-    height: 60px;
+    min-height: 60px;
   }
   .tag {
     font-size: 0.85rem;
@@ -659,7 +777,7 @@ main.project {
   gap: 8px;
   padding: 6px 12px;
   border-bottom: 1px solid var(--line);
-  background: #fffefa;
+  background: var(--surface);
   z-index: 3;
 }
 .project .sectionHead h1 {
@@ -730,7 +848,7 @@ main.project {
   display: none;
 }
 .tafelMenu summary:focus-visible {
-  outline: 3px solid #dd991b;
+  outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
 .tafelMenuPanel {
@@ -746,7 +864,7 @@ main.project {
   padding: 12px;
   border: 1px solid var(--line);
   border-radius: 14px;
-  background: #fffefa;
+  background: var(--surface);
 }
 .tafelMenuPanel .sort {
   display: grid;

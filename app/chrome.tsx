@@ -1,4 +1,5 @@
 import { BookOpen, Library } from "lucide-react";
+import ThemeSwitch from "./theme";
 export function Header({ home = false }: { home?: boolean }) {
   return (
     <header>
@@ -14,6 +15,7 @@ export function Header({ home = false }: { home?: boolean }) {
             <Library size={18} /> Meine Schatzkisten
           </a>
         )}
+        <ThemeSwitch />
       </div>
     </header>
   );

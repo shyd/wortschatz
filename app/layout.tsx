@@ -12,7 +12,21 @@ export const viewport: Viewport = {
 };
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="de">
+    <html lang="de" suppressHydrationWarning>
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `
+          try {
+            const design = localStorage.getItem("wortschatz-design");
+            if (design === "light" || design === "dark") {
+              document.documentElement.dataset.design = design;
+            }
+          } catch {}
+        `,
+          }}
+        />
+      </head>
       <body>{children}</body>
     </html>
   );

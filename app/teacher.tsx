@@ -9,6 +9,7 @@ import {
 } from "react";
 import {
   Clipboard,
+  Copy,
   Eye,
   EyeOff,
   Grid2X2,
@@ -34,6 +35,7 @@ import {
 } from "../lib/client";
 import type { Act } from "./room";
 import Board from "./board";
+import CreateRoomForm from "./create-room-form";
 import TafelActions from "./tafel-actions";
 import { Header } from "./chrome";
 type Rows = {
@@ -172,6 +174,9 @@ export default function Teacher({
     [tool, setTool] = useState(room.members.length ? "" : "join"),
     [qr, setQr] = useState(""),
     [motto, setMotto] = useState(room.motto),
+    [extra, setExtra] = useState(room.extra ?? ""),
+    [copy, setCopy] = useState(false),
+    [savingDetails, setSavingDetails] = useState(false),
     [copied, setCopied] = useState(""),
     [savingHandoff, setSavingHandoff] = useState(false);
   const surface = useRef<HTMLElement>(null);
@@ -207,6 +212,8 @@ export default function Teacher({
   function toggle(key: string) {
     setTool(tool === key ? "" : key);
     setMotto(room.motto);
+    setExtra(room.extra ?? "");
+    setCopy(false);
     setCopied("");
   }
   const sortControl = (
@@ -237,6 +244,7 @@ export default function Teacher({
           <div className="roomTitle">
             <span className="eyebrow">MEINE SCHATZKISTE</span>
             <h1>{room.motto}</h1>
+            {room.extra && <p className="roomExtra">{room.extra}</p>}
           </div>
         )}
         <div className="teacherGrid">
@@ -382,22 +390,49 @@ export default function Teacher({
                 <form
                   onSubmit={async (e) => {
                     e.preventDefault();
-                    if (await act("motto", { motto })) setTool("");
+                    if (savingDetails) return;
+                    setSavingDetails(true);
+                    try {
+                      if (await act("motto", { motto, extra })) {
+                        setCopy(false);
+                        setTool("");
+                      }
+                    } finally {
+                      setSavingDetails(false);
+                    }
                   }}
                 >
                   <label htmlFor="edit">Motto ändern</label>
-                  <div className="row">
-                    <input
-                      id="edit"
-                      maxLength={160}
-                      required
-                      value={motto}
-                      onChange={(e) => setMotto(e.target.value)}
-                    />
-                    <button disabled={!motto.trim()}>Speichern</button>
+                  <input
+                    id="edit"
+                    maxLength={160}
+                    required
+                    value={motto}
+                    onChange={(e) => setMotto(e.target.value)}
+                  />
+                  <label htmlFor="edit-extra">Zusatz</label>
+                  <input
+                    id="edit-extra"
+                    type="text"
+                    maxLength={80}
+                    placeholder="z. B. Klasse 3a, Nr. 2 oder 12.12.2026"
+                    value={extra}
+                    onChange={(e) => setExtra(e.target.value)}
+                  />
+                  <div className="tools">
+                    <button disabled={savingDetails || !motto.trim()}>
+                      Speichern
+                    </button>
                   </div>
                 </form>
                 <div className="tools">
+                  <button
+                    className="secondary"
+                    aria-expanded={copy}
+                    onClick={() => setCopy(!copy)}
+                  >
+                    <Copy size={16} /> Kiste kopieren
+                  </button>
                   <button
                     className="secondary"
                     onClick={async () => {
@@ -441,6 +476,15 @@ export default function Teacher({
                     Kiste löschen
                   </button>
                 </div>
+                {copy && (
+                  <section className="panel" aria-labelledby="copy-title">
+                    <h3 id="copy-title">Kiste kopieren</h3>
+                    <CreateRoomForm
+                      template={room}
+                      onCancel={() => setCopy(false)}
+                    />
+                  </section>
+                )}
                 <small role="status">{copied}</small>
               </section>
             )}

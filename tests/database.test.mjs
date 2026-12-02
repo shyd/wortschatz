@@ -136,3 +136,38 @@ test("Weitergabe ist optional, geschützt und wiederholbar", async () => {
     await db.close();
   }
 });
+
+test("Zusatz ist optional, änderbar und nur über den Leitungszugang sichtbar", async () => {
+  const { db, call } = await database();
+  try {
+    const teacher = await call("create", {
+      motto: "Wald",
+      named: false,
+      extra: " 3a ",
+    });
+    const child = { code: teacher.code, secret: crypto.randomUUID() };
+    assert.deepEqual(await call("info", child), {
+      motto: "Wald",
+      named: false,
+    });
+    assert.equal(Object.hasOwn(await call("join", child), "extra"), false);
+    assert.equal(Object.hasOwn(await call("read", child), "extra"), false);
+    assert.equal((await call("read", teacher)).extra, "3a");
+    await assert.rejects(
+      call("motto", { ...child, motto: "Wald", extra: "3b" }),
+      /DENIED/,
+    );
+    await assert.rejects(
+      call("motto", { ...teacher, motto: "Wald", extra: "x".repeat(81) }),
+      /EXTRA/,
+    );
+    await call("motto", { ...teacher, motto: "Neue Wörter" });
+    assert.equal((await call("read", teacher)).extra, "3a");
+    await call("motto", { ...teacher, motto: "Neue Wörter", extra: "" });
+    assert.equal((await call("read", teacher)).extra, "");
+    const empty = await call("create", { motto: "Neue Wörter", named: false });
+    assert.equal((await call("read", empty)).extra, "");
+  } finally {
+    await db.close();
+  }
+});

@@ -19,6 +19,7 @@ export type Entry = {
 export type Room = {
   code: string;
   motto: string;
+  extra?: string;
   named: boolean;
   allow_handoff: boolean;
   round: number;
@@ -28,7 +29,12 @@ export type Room = {
   members: Member[];
   entries: Entry[];
 };
-export type Saved = { code: string; secret: string; motto: string };
+export type Saved = {
+  code: string;
+  secret: string;
+  motto: string;
+  extra?: string;
+};
 export const gone =
   "Diese Schatzkiste gibt es nicht mehr. Bitte frage deine Lehrkraft nach dem neuen QR-Code.";
 const messages: Record<string, string> = {
@@ -38,6 +44,7 @@ const messages: Record<string, string> = {
     "Eine neue Runde hat begonnen. Der Beitrag aus der alten Runde wurde nicht übernommen.",
   MUTED: "Du hast gerade Schreibpause.",
   HANDOFF_OFF: "Die iPad-Weitergabe ist für diese Kiste ausgeschaltet.",
+  EXTRA: "Der Zusatz darf höchstens 80 Zeichen lang sein.",
   NAME: "Bitte gib deinen Vornamen ein.",
   TEXT: "Bitte schreibe ein Wort oder einen Satz mit höchstens 400 Zeichen.",
 };
@@ -120,7 +127,12 @@ export function saved(): Saved[] {
 export function remember(item: Saved) {
   const previous = saved();
   const known = previous.find((x) => x.code === item.code);
-  if (known?.motto === item.motto && known.secret === item.secret) return;
+  if (
+    known?.motto === item.motto &&
+    known.secret === item.secret &&
+    (known.extra ?? "") === (item.extra ?? "")
+  )
+    return;
   put(
     "ws:kisten",
     JSON.stringify([item, ...previous.filter((x) => x.code !== item.code)]),

@@ -393,3 +393,86 @@ test("Geteiltes iPad behält Profile und Entwürfe, Einladen zeigt 23 Teilnahmen
     await page.getByRole("button", { name: "Kiste löschen" }).tap();
   }
 });
+
+test("Kiste kopieren übernimmt Einstellungen, der private Zusatz startet leer", async ({
+  page,
+  browser,
+}) => {
+  const base = process.env.WORTSCHATZ_TEST_URL || "http://localhost:3000";
+  await page.goto(base);
+  await page.getByRole("button", { name: "Schatzkiste erstellen" }).tap();
+  await page.getByLabel("Motto der Schatzkiste").fill("Wörter für den Herbst");
+  await page.getByLabel("Zusatz", { exact: true }).fill("Klasse 3a");
+  await page.getByLabel("Kinder geben ihren Vornamen ein").check();
+  await page.getByLabel("iPad-Weitergabe erlauben").check();
+  await page.getByRole("button", { name: "Kiste öffnen" }).tap();
+  const firstCode = await page.locator(".code").innerText();
+  const original = page.url();
+  await expect(page.getByText("Klasse 3a", { exact: true })).toBeVisible();
+
+  const context = await browser.newContext(devices["iPad (gen 7)"]);
+  try {
+    const child = await context.newPage();
+    await child.goto(base + "/k/" + firstCode);
+    await child.getByLabel("Dein Vorname").fill("Mia");
+    await child.getByRole("button", { name: "Mitmachen" }).tap();
+    await child.getByLabel("Dein Wort oder Satz").fill("Kastanie");
+    await child.getByRole("button", { name: "In die Kiste legen" }).tap();
+    await expect(child.getByText("Klasse 3a", { exact: true })).toHaveCount(0);
+    await expect(page.getByText("Kastanie", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Kiste verwalten" }).tap();
+    const copy = page.getByRole("button", {
+      name: "Kiste kopieren",
+      exact: true,
+    });
+    const form = page.getByRole("region", { name: "Kiste kopieren" });
+    await copy.tap();
+    await form.getByRole("button", { name: "Abbrechen" }).tap();
+    await expect(form).toHaveCount(0);
+    await expect(page).toHaveURL(original);
+    await copy.tap();
+    await expect(form.getByLabel("Motto der Schatzkiste")).toHaveValue(
+      "Wörter für den Herbst",
+    );
+    await expect(form.getByLabel("Zusatz", { exact: true })).toHaveValue("");
+    await expect(
+      form.getByLabel("Kinder geben ihren Vornamen ein"),
+    ).toBeChecked();
+    await expect(form.getByLabel("iPad-Weitergabe erlauben")).toBeChecked();
+    await form.getByRole("button", { name: "Kopie erstellen" }).tap();
+    await expect(page).not.toHaveURL(original);
+    await expect(
+      page.getByRole("heading", { name: "0 Kinder dabei" }),
+    ).toBeVisible();
+    const newCode = await page.locator(".code").innerText();
+    expect(newCode).not.toBe(firstCode);
+    await expect(page.getByText("Kastanie", { exact: true })).toHaveCount(0);
+    await page.getByRole("button", { name: "Kiste verwalten" }).tap();
+    const extra = page.getByLabel("Zusatz", { exact: true });
+    await expect(extra).toHaveValue("");
+    await extra.fill("Nr. 2 / 12.12.2026");
+    await page.getByRole("button", { name: "Speichern", exact: true }).tap();
+    await expect(
+      page.getByText("Nr. 2 / 12.12.2026", { exact: true }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Kiste verwalten" }).tap();
+    await extra.fill("");
+    await page.getByRole("button", { name: "Speichern", exact: true }).tap();
+    await expect(
+      page.getByText("Nr. 2 / 12.12.2026", { exact: true }),
+    ).toHaveCount(0);
+    await page.goto(base);
+    await expect(
+      page.getByRole("link", { name: new RegExp(newCode) }),
+    ).toBeVisible();
+    await page
+      .getByRole("link", { name: new RegExp("Klasse 3a.*" + firstCode) })
+      .tap();
+    await expect(page).toHaveURL(original);
+    await expect(page.getByText("Kastanie", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Kinder", exact: true }).tap();
+    await expect(page.getByText("Mia", { exact: true }).first()).toBeVisible();
+  } finally {
+    await context.close();
+  }
+});

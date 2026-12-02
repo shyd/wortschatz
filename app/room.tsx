@@ -86,7 +86,12 @@ export default function RoomView({
         setRoom(next);
         setOffline(false);
         if (teacher)
-          remember({ code, motto: next.motto, secret: secret.current });
+          remember({
+            code,
+            motto: next.motto,
+            extra: next.extra,
+            secret: secret.current,
+          });
         else if (action === "open")
           rememberProfile(profileKey, secret.current, next);
       } catch (e) {

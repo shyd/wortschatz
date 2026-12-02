@@ -20,6 +20,31 @@ export type Act = (
   action: string,
   data?: Record<string, unknown>,
 ) => Promise<boolean>;
+type Profile = { token: string; caption: string };
+type SelectProfile = (profile?: Profile, name?: string) => Promise<void>;
+
+function savedProfiles(key: string): Profile[] {
+  try {
+    const value: unknown = JSON.parse(get(key) || "[]");
+    return Array.isArray(value)
+      ? value.filter(
+          (item) =>
+            typeof item?.token === "string" &&
+            typeof item?.caption === "string",
+        )
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+function rememberProfile(key: string, token: string, room: Room) {
+  const member = room.members.find((item) => item.id === room.me);
+  if (!member) return;
+  const profiles = savedProfiles(key).filter((item) => item.token !== token);
+  put(key, JSON.stringify([...profiles, { token, caption: label(member) }]));
+}
+
 export default function RoomView({
   code,
   teacher,
@@ -36,8 +61,11 @@ export default function RoomView({
     [busy, setBusy] = useState(false),
     [version, setVersion] = useState(0);
   const secret = useRef(""),
+    pendingProfile = useRef(""),
+    switching = useRef(false),
     seq = useRef(0),
-    kidKey = "ws:kind:" + code;
+    kidKey = "ws:kind:" + code,
+    profileKey = "ws:profile:" + code;
   const fail = useCallback(
     (e: unknown) => {
       const msg = message(e);
@@ -59,6 +87,8 @@ export default function RoomView({
         setOffline(false);
         if (teacher)
           remember({ code, motto: next.motto, secret: secret.current });
+        else if (action === "open")
+          rememberProfile(profileKey, secret.current, next);
       } catch (e) {
         if (ticket === seq.current) {
           if (
@@ -71,7 +101,7 @@ export default function RoomView({
         }
       }
     },
-    [code, teacher, fail],
+    [code, teacher, fail, profileKey],
   );
   useEffect(() => {
     let alive = true;
@@ -162,6 +192,14 @@ export default function RoomView({
         setTerminal(gone);
         forget(code);
       } else if (action === "leave") {
+        put(
+          profileKey,
+          JSON.stringify(
+            savedProfiles(profileKey).filter(
+              (item) => item.token !== secret.current,
+            ),
+          ),
+        );
         put(kidKey, "");
         location.assign("/");
       } else await read();
@@ -182,6 +220,7 @@ export default function RoomView({
     try {
       const r = await rpc<Room>("join", { code, secret: token, name });
       put(kidKey, token);
+      rememberProfile(profileKey, token, r);
       setRoom(r);
     } catch (e) {
       fail(e);
@@ -189,6 +228,36 @@ export default function RoomView({
       setBusy(false);
     }
   }
+  const selectProfile: SelectProfile = async (profile, nextName) => {
+    if (switching.current || !room?.allow_handoff) return;
+    switching.current = true;
+    setError("");
+    const current = secret.current;
+    try {
+      const token =
+        profile?.token || (pendingProfile.current ||= crypto.randomUUID());
+      const next = profile
+        ? await rpc<Room>("open", { code, secret: token })
+        : await rpc<Room>("join_shared", {
+            code,
+            secret: token,
+            current_secret: current,
+            name: nextName,
+          });
+      ++seq.current;
+      secret.current = token;
+      pendingProfile.current = "";
+      put(kidKey, token);
+      rememberProfile(profileKey, token, next);
+      setRoom(next);
+      setOffline(false);
+    } catch (e) {
+      setError(message(e));
+    } finally {
+      switching.current = false;
+    }
+  };
+
   if (terminal)
     return (
       <>
@@ -213,7 +282,7 @@ export default function RoomView({
           </span>
           <h1>{info?.motto || "Schatzkiste öffnen"}</h1>
           {info ? (
-            <form onSubmit={join}>
+            <form className="joinForm" onSubmit={join}>
               {info.named ? (
                 <label>
                   Dein Vorname
@@ -279,16 +348,30 @@ export default function RoomView({
           key={code + ":" + room.round + ":" + room.me}
           room={room}
           act={act}
+          profiles={savedProfiles(profileKey).filter(
+            (item) => item.token !== secret.current,
+          )}
+          selectProfile={selectProfile}
         />
       </main>
     </>
   );
 }
-function Child({ room, act }: { room: Room; act: Act }) {
+function Child({
+  room,
+  act,
+  profiles,
+  selectProfile,
+}: {
+  room: Room;
+  act: Act;
+  profiles: Profile[];
+  selectProfile: SelectProfile;
+}) {
   const key = "ws:entwurf:" + room.code + ":" + room.me + ":" + room.round;
   const [initial] = useState(() => {
     try {
-      return JSON.parse(sessionStorage.getItem(key) || "{}") as {
+      return JSON.parse(get(key) || sessionStorage.getItem(key) || "{}") as {
         body?: string;
         id?: string;
       };
@@ -299,16 +382,26 @@ function Child({ room, act }: { room: Room; act: Act }) {
   const [body, setBody] = useState(initial.body || ""),
     [id, setId] = useState(initial.id || crypto.randomUUID()),
     [busy, setBusy] = useState(false),
-    [ok, setOk] = useState(false);
+    [ok, setOk] = useState(false),
+    [sharing, setSharing] = useState(false),
+    [adding, setAdding] = useState(false),
+    [nextName, setNextName] = useState(""),
+    [changing, setChanging] = useState(false);
+  async function switchProfile(profile?: Profile) {
+    if (sending.current || changing) return;
+    setChanging(true);
+    await selectProfile(profile, nextName);
+    setChanging(false);
+  }
   const field = useRef<HTMLTextAreaElement>(null),
     sending = useRef(false),
     me = room.members.find((x) => x.id === room.me)!;
   function saveDraft(value: string) {
+    put(key, value);
     try {
-      if (value) sessionStorage.setItem(key, value);
-      else sessionStorage.removeItem(key);
+      sessionStorage.removeItem(key);
     } catch {
-      /* The text remains available in the input. */
+      /* Older drafts may be held in session storage. */
     }
   }
   useEffect(() => {
@@ -328,7 +421,7 @@ function Child({ room, act }: { room: Room; act: Act }) {
     return () => viewport?.removeEventListener("resize", resize);
   }, []);
   async function submit() {
-    if (!body.trim() || sending.current || me.muted) return;
+    if (!body.trim() || sending.current || changing || me.muted) return;
     sending.current = true;
     setBusy(true);
     const success = await act("submit", { body, id, round: room.round });
@@ -356,6 +449,69 @@ function Child({ room, act }: { room: Room; act: Act }) {
           <p>
             Du schreibst als <strong>{label(me)}</strong>
           </p>
+          {room.allow_handoff && (
+            <div className="handoff">
+              <button
+                type="button"
+                className="secondary"
+                aria-expanded={sharing}
+                disabled={busy || changing}
+                onClick={() => setSharing(!sharing)}
+              >
+                iPad weitergeben
+              </button>
+              {sharing && (
+                <div className="handoffOptions">
+                  {profiles.map((profile) => (
+                    <button
+                      type="button"
+                      className="secondary"
+                      key={profile.token}
+                      disabled={busy || changing}
+                      onClick={() => void switchProfile(profile)}
+                    >
+                      {profile.caption}
+                    </button>
+                  ))}
+                  {adding ? (
+                    <form
+                      className="joinForm"
+                      onSubmit={(event) => {
+                        event.preventDefault();
+                        void switchProfile();
+                      }}
+                    >
+                      {room.named ? (
+                        <label>
+                          Dein Vorname
+                          <input
+                            required
+                            maxLength={40}
+                            value={nextName}
+                            onChange={(event) =>
+                              setNextName(event.target.value)
+                            }
+                          />
+                        </label>
+                      ) : (
+                        <p>Du bekommst einen eigenen Tiernamen.</p>
+                      )}
+                      <button disabled={busy || changing}>Mitmachen</button>
+                    </form>
+                  ) : (
+                    <button
+                      type="button"
+                      className="secondary"
+                      disabled={busy || changing}
+                      onClick={() => setAdding(true)}
+                    >
+                      Neues Kind mitmachen lassen
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -371,7 +527,7 @@ function Child({ room, act }: { room: Room; act: Act }) {
               autoCorrect="off"
               autoCapitalize="none"
               spellCheck={false}
-              readOnly={busy}
+              readOnly={busy || changing}
               value={body}
               onChange={(e) => {
                 const next = e.target.value,
@@ -388,7 +544,7 @@ function Child({ room, act }: { room: Room; act: Act }) {
                 }
               }}
             />
-            <button disabled={!body.trim() || busy || me.muted}>
+            <button disabled={!body.trim() || busy || changing || me.muted}>
               <Send size={18} /> In die Kiste legen
             </button>
           </form>
@@ -417,6 +573,7 @@ function Child({ room, act }: { room: Room; act: Act }) {
       </div>
       <button
         className="link"
+        disabled={busy || changing}
         onClick={() => {
           if (confirm("Kiste auf diesem iPad verlassen?")) void act("leave");
         }}

@@ -12,6 +12,7 @@ export async function database() {
     "003_board_coordinates.sql",
     "20261130194331_random_room_animals.sql",
     "20261201093555_named_members.sql",
+    "20261202205239_shared_ipads.sql",
   ]) {
     await db.exec(
       await readFile(

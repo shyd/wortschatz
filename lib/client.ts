@@ -20,6 +20,7 @@ export type Room = {
   code: string;
   motto: string;
   named: boolean;
+  allow_handoff: boolean;
   round: number;
   topic: string;
   me: string | null;
@@ -36,6 +37,7 @@ const messages: Record<string, string> = {
   ROUND:
     "Eine neue Runde hat begonnen. Der Beitrag aus der alten Runde wurde nicht übernommen.",
   MUTED: "Du hast gerade Schreibpause.",
+  HANDOFF_OFF: "Die iPad-Weitergabe ist für diese Kiste ausgeschaltet.",
   NAME: "Bitte gib deinen Vornamen ein.",
   TEXT: "Bitte schreibe ein Wort oder einen Satz mit höchstens 400 Zeichen.",
 };

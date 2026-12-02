@@ -43,6 +43,23 @@ type Rows = {
   showNames: boolean;
   act: Act;
 };
+function InviteRoster({ members }: { members: Member[] }) {
+  return (
+    <section className="inviteRoster" aria-label="Teilnehmende">
+      <h3 aria-live="polite">
+        {members.length} {members.length === 1 ? "Kind" : "Kinder"} dabei
+      </h3>
+      {members.length > 0 && (
+        <ul role="list" aria-label="Kinder in der Kiste" tabIndex={0}>
+          {members.map((member) => (
+            <li key={member.id}>{label(member)}</li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 function InviteLink({ url }: { url: string }) {
   const [message, setMessage] = useState("");
 
@@ -155,7 +172,8 @@ export default function Teacher({
     [tool, setTool] = useState(room.members.length ? "" : "join"),
     [qr, setQr] = useState(""),
     [motto, setMotto] = useState(room.motto),
-    [copied, setCopied] = useState("");
+    [copied, setCopied] = useState(""),
+    [savingHandoff, setSavingHandoff] = useState(false);
   const surface = useRef<HTMLElement>(null);
   const qrDialog = useRef<HTMLDialogElement>(null);
   const [zoomHost, setZoomHost] = useState<HTMLDivElement | null>(null);
@@ -201,6 +219,7 @@ export default function Teacher({
       </select>
     </label>
   );
+  const activeMembers = room.members.filter((member) => member.active);
   const newCount = room.entries.length - entries.length;
   const freezeLabel = !freeze
     ? "Tafelbild einfrieren"
@@ -264,6 +283,7 @@ export default function Teacher({
                   <label>Beitrittscode</label>
                   <strong className="code">{room.code}</strong>
                   <InviteLink url={link} />
+                  <InviteRoster members={activeMembers} />
                 </div>
                 {qr && (
                   <>
@@ -307,6 +327,7 @@ export default function Teacher({
                       >
                         <img alt="QR-Code zum Beitreten" src={qr} />
                       </button>
+                      <InviteRoster members={activeMembers} />
                     </dialog>
                   </>
                 )}
@@ -340,6 +361,24 @@ export default function Teacher({
             {!show && tool === "settings" && (
               <section className="panel control">
                 <h2>Kiste verwalten</h2>
+                <label className="check">
+                  <input
+                    type="checkbox"
+                    checked={!!room.allow_handoff}
+                    disabled={savingHandoff}
+                    onChange={async (event) => {
+                      setSavingHandoff(true);
+                      try {
+                        await act("handoff_setting", {
+                          allow_handoff: event.target.checked,
+                        });
+                      } finally {
+                        setSavingHandoff(false);
+                      }
+                    }}
+                  />
+                  iPad-Weitergabe erlauben
+                </label>
                 <form
                   onSubmit={async (e) => {
                     e.preventDefault();

@@ -16,6 +16,7 @@ export default function Home() {
     [create, setCreate] = useState(false),
     [motto, setMotto] = useState(""),
     [named, setNamed] = useState(false),
+    [handoff, setHandoff] = useState(false),
     [busy, setBusy] = useState(false),
     [err, setErr] = useState("");
   useEffect(() => {
@@ -33,6 +34,7 @@ export default function Home() {
       const result = await rpc<{ code: string; secret: string }>("create", {
         motto,
         named,
+        allow_handoff: handoff,
       });
       remember({ ...result, motto });
       void navigator.storage?.persist?.().catch(() => false);
@@ -67,37 +69,6 @@ export default function Home() {
         </section>
         <div className="actions">
           <section className="panel">
-            <span className="tile peach">
-              <KeyRound />
-            </span>
-            <h2>Kiste beitreten</h2>
-            <p>
-              Scanne den QR-Code deiner Lehrkraft oder gib hier deinen Code ein.
-            </p>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                location.assign("/k/" + code.trim().toUpperCase());
-              }}
-            >
-              <label htmlFor="code">Beitrittscode</label>
-              <div className="row">
-                <input
-                  id="code"
-                  placeholder="8-stelliger Code"
-                  value={code}
-                  autoComplete="off"
-                  autoCapitalize="characters"
-                  maxLength={8}
-                  pattern="[A-Fa-f0-9]{8}"
-                  required
-                  onChange={(e) => setCode(e.target.value.toUpperCase())}
-                />
-                <button>Beitreten</button>
-              </div>
-            </form>
-          </section>
-          <section className="panel">
             <span className="tile mint">
               <Archive />
             </span>
@@ -131,6 +102,14 @@ export default function Home() {
                   Mit Häkchen verwenden die Kinder ihren Vornamen. Ohne Häkchen
                   bekommen sie einen Tiernamen.
                 </small>
+                <label className="check">
+                  <input
+                    type="checkbox"
+                    checked={handoff}
+                    onChange={(e) => setHandoff(e.target.checked)}
+                  />
+                  iPad-Weitergabe erlauben
+                </label>
                 <button disabled={busy || !motto.trim()}>Kiste öffnen</button>
               </form>
             ) : (
@@ -139,6 +118,37 @@ export default function Home() {
               </button>
             )}
             {err && <p role="alert">{err}</p>}
+          </section>
+          <section className="panel">
+            <span className="tile peach">
+              <KeyRound />
+            </span>
+            <h2>Kiste beitreten</h2>
+            <p>
+              Scanne den QR-Code deiner Lehrkraft oder gib hier deinen Code ein.
+            </p>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                location.assign("/k/" + code.trim().toUpperCase());
+              }}
+            >
+              <label htmlFor="code">Beitrittscode</label>
+              <div className="row">
+                <input
+                  id="code"
+                  placeholder="8-stelliger Code"
+                  value={code}
+                  autoComplete="off"
+                  autoCapitalize="characters"
+                  maxLength={8}
+                  pattern="[A-Fa-f0-9]{8}"
+                  required
+                  onChange={(e) => setCode(e.target.value.toUpperCase())}
+                />
+                <button>Beitreten</button>
+              </div>
+            </form>
           </section>
         </div>
         <section id="meine-kisten" className="saved">

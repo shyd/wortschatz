@@ -100,3 +100,39 @@ test("Jede Kiste verlost alle 32 Tiere einmal pro Durchgang", async () => {
     await db.close();
   }
 });
+
+test("Weitergabe ist optional, geschützt und wiederholbar", async () => {
+  const { db, call } = await database();
+  try {
+    const teacher = await call("create", {
+      motto: "Geteiltes iPad",
+      named: false,
+    });
+    const first = { code: teacher.code, secret: crypto.randomUUID() };
+    const second = {
+      ...first,
+      secret: crypto.randomUUID(),
+      current_secret: first.secret,
+    };
+    const original = await call("join", first);
+    assert.equal(original.allow_handoff, false);
+    await assert.rejects(call("join_shared", second), /HANDOFF_OFF/);
+    await assert.rejects(
+      call("handoff_setting", { ...first, allow_handoff: true }),
+      /DENIED/,
+    );
+    await call("handoff_setting", { ...teacher, allow_handoff: true });
+    await assert.rejects(
+      call("join_shared", { ...second, current_secret: teacher.secret }),
+      /DENIED/,
+    );
+    const joined = await call("join_shared", second);
+    assert.notEqual(joined.me, original.me);
+    assert.notEqual(joined.members[0].animal, original.members[0].animal);
+    assert.equal((await call("join_shared", second)).me, joined.me);
+    assert.equal((await call("read", teacher)).members.length, 2);
+    assert.equal((await call("read", first)).me, original.me);
+  } finally {
+    await db.close();
+  }
+});

@@ -1,5 +1,5 @@
-@import "@fontsource-variable/dm-sans/wght.css";
-@import "@fontsource-variable/nunito/wght.css";
+@import "@fontsource/andika/400.css";
+@import "@fontsource/andika/700.css";
 :root {
   color-scheme: light;
   --ink: #193d34;
@@ -31,12 +31,9 @@
   --board: #f4f4e9;
   --board-dot: #bfccba;
   --notice: #ffedbd;
-  --display: "Nunito Variable", ui-rounded, sans-serif;
+  --display: "Andika", system-ui, sans-serif;
   color: var(--ink);
-  font:
-    16px/1.5 "DM Sans Variable",
-    system-ui,
-    sans-serif;
+  font: 16px/1.5 var(--display);
   background: var(--soft);
 }
 :root[data-design="dark"] {
@@ -345,9 +342,7 @@ textarea {
 button,
 .button,
 .savedLink {
-  font:
-    700 0.96rem "DM Sans Variable",
-    sans-serif;
+  font: 700 0.96rem var(--display);
   min-height: 45px;
   color: white;
   background: var(--green);
@@ -447,6 +442,10 @@ button:disabled {
   justify-content: space-between;
   gap: 12px;
 }
+.invite > div {
+  flex: 1 1 17rem;
+  min-width: 0;
+}
 .qrPreview {
   width: min(42%, 190px);
   flex-direction: column;
@@ -480,7 +479,86 @@ button:disabled {
 }
 .qrDialog[open] {
   display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(12rem, 26vw, 19rem);
   grid-template-rows: auto minmax(0, 1fr);
+  gap: 8px;
+}
+.qrDialog .qrBar {
+  grid-column: 1 / -1;
+}
+.inviteRoster {
+  --name-card-surface: var(--mint);
+  --name-card-border: var(--line);
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.inviteRoster h3 {
+  flex: none;
+  margin: 0 0 4px;
+  font-size: 1rem;
+}
+.inviteRoster ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 7.25rem), 1fr));
+  align-content: start;
+  gap: 6px;
+  list-style: none;
+  margin: 0;
+  padding: 2px;
+  max-height: 12rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.inviteRoster ul:focus-visible {
+  outline: 2px solid var(--focus);
+}
+.inviteRoster li {
+  padding: 4px 8px;
+  border: 1px solid var(--name-card-border);
+  border-radius: 7px;
+  background: var(--name-card-surface);
+  font-size: 0.94rem;
+  overflow-wrap: anywhere;
+}
+.qrDialog .inviteRoster {
+  --name-card-surface: #e3f0dc;
+  --name-card-border: #d9dfd3;
+  padding: 8px;
+  border: 1px solid #d9dfd3;
+  border-radius: 12px;
+}
+.qrDialog .inviteRoster ul {
+  max-height: none;
+}
+@media (orientation: portrait), (max-width: 600px) {
+  .qrDialog[open] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) minmax(0, auto);
+  }
+  .qrDialog .inviteRoster {
+    max-height: min(26dvh, 12rem);
+  }
+}
+.joinForm label {
+  margin: 0 0 16px;
+}
+.joinForm input {
+  display: block;
+  margin-top: 8px;
+}
+.handoff {
+  margin-bottom: 12px;
+}
+.handoffOptions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+.handoffOptions form {
+  flex-basis: 100%;
 }
 .qrBar {
   display: flex;

@@ -35,7 +35,7 @@ test("Schatzkiste in getrennten Lehrkraft- und Kinderbrowsern", async ({
   ]) {
     await page.setViewportSize(size);
     const box = (await largeQr.boundingBox())!;
-    expect(Math.min(box.width, box.height)).toBeGreaterThan(650);
+    expect(Math.min(box.width, box.height)).toBeGreaterThan(420);
     expect(box.x + box.width).toBeLessThanOrEqual(size.width);
     expect(box.y + box.height).toBeLessThanOrEqual(size.height);
     await expect(
@@ -237,5 +237,159 @@ test("Private Leitung wiederfinden und zwei Kinder mit gleichem Vornamen untersc
     ).toBeVisible();
   } finally {
     await Promise.all(children.map((c) => c.close()));
+  }
+});
+
+test("Geteiltes iPad behält Profile und Entwürfe, Einladen zeigt 23 Teilnahmen", async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(60_000);
+  const base = process.env.WORTSCHATZ_TEST_URL || "http://localhost:3000";
+  await page.goto(base);
+  await page.getByRole("button", { name: "Schatzkiste erstellen" }).click();
+  await page.getByLabel("Motto der Schatzkiste").fill("Grüße aus der Klasse");
+  await page.getByLabel("Kinder geben ihren Vornamen ein").check();
+  await page.getByLabel("iPad-Weitergabe erlauben").check();
+  await page.getByRole("button", { name: "Kiste öffnen" }).click();
+  const code = await page.locator(".code").innerText();
+  await page.getByRole("button", { name: "QR-Code vergrößern" }).tap();
+  const qr = page.getByRole("dialog", { name: "Großer QR-Code zum Beitreten" });
+  await expect(
+    qr.getByRole("heading", { name: "0 Kinder dabei" }),
+  ).toBeVisible();
+
+  const context = await browser.newContext(devices["iPad (gen 7)"]);
+  try {
+    const child = await context.newPage();
+    await child.goto(base + "/k/" + code);
+    const name = child.getByLabel("Dein Vorname");
+    const join = child.getByRole("button", { name: "Mitmachen" });
+    const firstJoin = child.waitForRequest(
+      (req) =>
+        req.url().endsWith("/rpc/kiste") &&
+        req.postDataJSON()?.action === "join",
+    );
+    await name.fill("Mia");
+    await join.tap();
+    const rpc = await firstJoin;
+    const word = child.getByLabel("Dein Wort oder Satz");
+    await word.fill("Füße");
+    expect(
+      await word.evaluate(async (el) => {
+        const fonts = await document.fonts.load("16px Andika", "Füße");
+        return (
+          getComputedStyle(el).fontFamily.includes("Andika") && fonts.length > 0
+        );
+      }),
+    ).toBe(true);
+    await child.getByRole("button", { name: "In die Kiste legen" }).tap();
+    await expect(word).toHaveValue("");
+    await word.fill("Mias Entwurf");
+    const handoff = child.getByRole("button", { name: "iPad weitergeben" });
+    await handoff.tap();
+    await child
+      .getByRole("button", { name: "Neues Kind mitmachen lassen" })
+      .tap();
+    await name.fill("Mia");
+    await child.route("**/rest/v1/rpc/kiste", async (route) => {
+      if (route.request().postDataJSON().action !== "join_shared")
+        return route.continue();
+      await route.fetch();
+      await route.abort();
+      await child.unroute("**/rest/v1/rpc/kiste");
+    });
+    await join.tap();
+    await expect(child.getByRole("alert")).toBeVisible();
+    await expect(word).toHaveValue("Mias Entwurf");
+    await join.tap();
+    await expect(child.getByText("Mia 2", { exact: true })).toBeVisible();
+    await expect(child.getByText("Füße", { exact: true })).toHaveCount(0);
+    await expect(
+      qr.getByRole("heading", { name: "2 Kinder dabei" }),
+    ).toBeVisible();
+    await expect(qr.getByText("Mia 2", { exact: true })).toBeVisible();
+    await word.fill("Zweiter Entwurf");
+    await handoff.tap();
+    await child.getByRole("button", { name: "Mia", exact: true }).tap();
+    await expect(word).toHaveValue("Mias Entwurf");
+    await expect(child.getByText("Füße", { exact: true })).toBeVisible();
+    await handoff.tap();
+    await child.getByRole("button", { name: "Mia 2", exact: true }).tap();
+    await expect(word).toHaveValue("Zweiter Entwurf");
+    await child.reload();
+    await expect(word).toHaveValue("Zweiter Entwurf");
+
+    const headers = await rpc.allHeaders();
+    for (let i = 3; i <= 23; i++) {
+      const response = await page.request.post(rpc.url(), {
+        headers: {
+          apikey: headers.apikey,
+          authorization: headers.authorization,
+        },
+        data: {
+          action: "join",
+          payload: { code, secret: crypto.randomUUID(), name: "Kind " + i },
+        },
+      });
+      expect(response.ok()).toBe(true);
+    }
+    await expect(
+      qr.getByRole("heading", { name: "23 Kinder dabei" }),
+    ).toBeVisible();
+    await expect(qr.getByRole("listitem")).toHaveCount(23);
+    await expect(qr.getByRole("list")).toHaveCSS("list-style-type", "none");
+    await expect(qr.getByRole("listitem").first()).toHaveCSS(
+      "background-color",
+      "rgb(227, 240, 220)",
+    );
+    for (const viewport of [
+      { width: 768, height: 1024 },
+      { width: 1024, height: 768 },
+    ]) {
+      await page.setViewportSize(viewport);
+      const box = (await qr.getByRole("img").boundingBox())!;
+      expect(Math.min(box.width, box.height)).toBeGreaterThan(420);
+      expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
+      await expect(qr.getByRole("list")).toBeInViewport();
+    }
+    await page.setViewportSize({ width: 320, height: 600 });
+    expect(
+      await qr.getByRole("list").evaluate((list) => {
+        list.scrollTop = list.scrollHeight;
+        return list.scrollTop;
+      }),
+    ).toBeGreaterThan(0);
+    await expect(qr.getByRole("img")).toBeInViewport();
+    await qr.getByRole("button", { name: "Schließen", exact: true }).tap();
+    await page.getByRole("button", { name: "Dunkel", exact: true }).tap();
+    await expect(page.getByRole("listitem").first()).toHaveCSS(
+      "background-color",
+      "rgb(40, 63, 52)",
+    );
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await page.getByRole("button", { name: "Kiste verwalten" }).tap();
+    const setting = page.getByLabel("iPad-Weitergabe erlauben");
+    await setting.click();
+    await expect(setting).not.toBeChecked();
+    await expect(handoff).toHaveCount(0);
+    await expect(word).toHaveValue("Zweiter Entwurf");
+    await setting.click();
+    await expect(setting).toBeChecked();
+    await handoff.tap();
+    await expect(
+      child.getByRole("button", { name: "Mia", exact: true }),
+    ).toBeVisible();
+  } finally {
+    await context.close();
+    if (await qr.isVisible())
+      await qr.getByRole("button", { name: "Schließen", exact: true }).tap();
+    if (
+      !(await page.getByRole("button", { name: "Kiste löschen" }).isVisible())
+    ) {
+      await page.getByRole("button", { name: "Kiste verwalten" }).tap();
+    }
+    page.once("dialog", (dialog) => dialog.accept());
+    await page.getByRole("button", { name: "Kiste löschen" }).tap();
   }
 });

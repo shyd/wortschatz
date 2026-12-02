@@ -40,3 +40,7 @@ npx playwright test --workers=1
 Mit `WORTSCHATZ_TEST_URL` lässt sich der Browsertest auch gegen eine bereitgestellte Testinstanz ausführen. Er erstellt und löscht dafür eine eigene Schatzkiste.
 
 Für die separate Laufzeitmessung gegen echtes Supabase die beiden öffentlichen Projektvariablen in der Umgebung setzen und `node tests/realtime.mjs` ausführen. Der Test verbindet 30 Kinder und eine Lehrkraft, sendet 30 Beiträge gleichzeitig und misst bis zum vollständigen, durch Broadcast ausgelösten Abruf der Lehrkraft. Anschließend löscht er die Testkiste.
+
+## Schrift
+
+Wortschatz verwendet Andika von SIL International unter der SIL Open Font License 1.1. Der [Lizenztext](public/licenses/Andika-OFL.txt) gilt für die Schriftdateien.

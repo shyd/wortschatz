@@ -264,7 +264,7 @@ test("Geteiltes iPad behält Profile und Entwürfe, Einladen zeigt 23 Teilnahmen
     const child = await context.newPage();
     await child.goto(base + "/k/" + code);
     const name = child.getByLabel("Dein Vorname");
-    const join = child.getByRole("button", { name: "Mitmachen" });
+    const join = child.getByRole("button", { name: "Mitmachen", exact: true });
     const firstJoin = child.waitForRequest(
       (req) =>
         req.url().endsWith("/rpc/kiste") &&
@@ -291,6 +291,7 @@ test("Geteiltes iPad behält Profile und Entwürfe, Einladen zeigt 23 Teilnahmen
     await child
       .getByRole("button", { name: "Neues Kind mitmachen lassen" })
       .tap();
+    await expect(name).toBeFocused();
     await name.fill("Mia");
     await child.route("**/rest/v1/rpc/kiste", async (route) => {
       if (route.request().postDataJSON().action !== "join_shared")

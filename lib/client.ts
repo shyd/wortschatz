@@ -5,12 +5,24 @@ export type Member = {
   name: string;
   animal: number;
   name_number?: number | null;
+  may_rename?: boolean;
   muted: boolean;
   active: boolean;
 };
+export const noteColors = {
+  yellow: "Gelb",
+  mint: "Mint",
+  pink: "Rosa",
+  lavender: "Lavendel",
+  green: "Grün",
+  red: "Rot",
+} as const;
+export type NoteColor = keyof typeof noteColors;
 export type Entry = {
   id: string;
-  member: string;
+  member: string | null;
+  color?: NoteColor;
+  positioned?: boolean;
   body: string;
   created: string;
   x: number;
@@ -45,6 +57,7 @@ const messages: Record<string, string> = {
   MUTED: "Du hast gerade Schreibpause.",
   HANDOFF_OFF: "Die iPad-Weitergabe ist für diese Kiste ausgeschaltet.",
   EXTRA: "Der Zusatz darf höchstens 80 Zeichen lang sein.",
+  RENAME_LOCKED: "Deine Namensänderung ist gerade nicht freigegeben.",
   NAME: "Bitte gib deinen Vornamen ein.",
   TEXT: "Bitte schreibe ein Wort oder einen Satz mit höchstens 400 Zeichen.",
 };

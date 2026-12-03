@@ -116,7 +116,7 @@ test("Zettel ziehen, mit zwei Fingern zoomen und die gefrorene Tafel verschieben
     ).toBeDisabled();
     await page.getByRole("button", { name: "Namen aufdecken" }).tap();
     await expect(note.locator("small")).toHaveText(animal);
-    await expect(note.locator("small")).toHaveCSS("color", "rgb(52, 78, 64)");
+    await expect(note.locator("small")).toHaveCSS("color", "rgb(38, 62, 51)");
     await page.getByRole("button", { name: "Namen ausblenden" }).tap();
     await expect(page.locator(".zoomValue")).toHaveText("200 %");
     const landscape = (await board.boundingBox())!;

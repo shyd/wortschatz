@@ -1,13 +1,15 @@
 "use client";
-import { useEffect, useState, type RefObject } from "react";
+import { useEffect, useState, type ReactNode, type RefObject } from "react";
 import { Maximize, Minimize, LogOut } from "lucide-react";
 
 export default function TafelActions({
   surface,
   onLeave,
+  children,
 }: {
   surface: RefObject<HTMLElement | null>;
   onLeave: () => void;
+  children: ReactNode;
 }) {
   const [fullscreen, setFullscreen] = useState(false);
   const [supported, setSupported] = useState(false);
@@ -50,6 +52,7 @@ export default function TafelActions({
     : "Vollbild einschalten";
   return (
     <div className="tafelActions">
+      {children}
       {supported && (
         <button
           className="secondary"

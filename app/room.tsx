@@ -21,7 +21,8 @@ export type Act = (
   data?: Record<string, unknown>,
 ) => Promise<boolean>;
 type Profile = { token: string; caption: string };
-type SelectProfile = (profile?: Profile, name?: string) => Promise<void>;
+type SelectProfile = (profile?: Profile, name?: string) => Promise<boolean>;
+const denied = "Dieser Zugang ist nicht mehr gültig.";
 
 function savedProfiles(key: string): Profile[] {
   try {
@@ -41,8 +42,27 @@ function savedProfiles(key: string): Profile[] {
 function rememberProfile(key: string, token: string, room: Room) {
   const member = room.members.find((item) => item.id === room.me);
   if (!member) return;
-  const profiles = savedProfiles(key).filter((item) => item.token !== token);
-  put(key, JSON.stringify([...profiles, { token, caption: label(member) }]));
+  const profiles = savedProfiles(key);
+  const caption = label(member);
+  const known = profiles.find((item) => item.token === token);
+  if (known?.caption === caption) return;
+  put(
+    key,
+    JSON.stringify(
+      known
+        ? profiles.map((item) =>
+            item.token === token ? { token, caption } : item,
+          )
+        : [...profiles, { token, caption }],
+    ),
+  );
+}
+
+function forgetProfile(key: string, token: string) {
+  put(
+    key,
+    JSON.stringify(savedProfiles(key).filter((item) => item.token !== token)),
+  );
 }
 
 export default function RoomView({
@@ -69,13 +89,16 @@ export default function RoomView({
   const fail = useCallback(
     (e: unknown) => {
       const msg = message(e);
-      if (msg === gone || msg === "Dieser Zugang ist nicht mehr gültig.") {
+      if (msg === gone || msg === denied) {
         setTerminal(msg);
         if (teacher && msg === gone) forget(code);
-        if (!teacher) put(kidKey, "");
+        if (!teacher) {
+          if (msg === denied) forgetProfile(profileKey, secret.current);
+          put(kidKey, "");
+        }
       } else setError(msg);
     },
-    [code, teacher, kidKey],
+    [code, teacher, kidKey, profileKey],
   );
   const read = useCallback(
     async (action = "read") => {
@@ -92,15 +115,10 @@ export default function RoomView({
             extra: next.extra,
             secret: secret.current,
           });
-        else if (action === "open")
-          rememberProfile(profileKey, secret.current, next);
+        else rememberProfile(profileKey, secret.current, next);
       } catch (e) {
         if (ticket === seq.current) {
-          if (
-            message(e) === gone ||
-            message(e) === "Dieser Zugang ist nicht mehr gültig."
-          )
-            fail(e);
+          if (message(e) === gone || message(e) === denied) fail(e);
           else if (action === "open") fail(e);
           else setOffline(true);
         }
@@ -234,7 +252,7 @@ export default function RoomView({
     }
   }
   const selectProfile: SelectProfile = async (profile, nextName) => {
-    if (switching.current || !room?.allow_handoff) return;
+    if (switching.current || (!profile && !room?.allow_handoff)) return false;
     switching.current = true;
     setError("");
     const current = secret.current;
@@ -256,8 +274,13 @@ export default function RoomView({
       rememberProfile(profileKey, token, next);
       setRoom(next);
       setOffline(false);
+      setTerminal("");
+      return true;
     } catch (e) {
+      if (profile && message(e) === denied)
+        forgetProfile(profileKey, profile.token);
       setError(message(e));
+      return false;
     } finally {
       switching.current = false;
     }
@@ -271,6 +294,20 @@ export default function RoomView({
           <Archive />
           <h1>Schatzkiste geschlossen</h1>
           <p>{terminal}</p>
+          {!teacher && terminal === denied && (
+            <div className="tools">
+              {savedProfiles(profileKey).map((profile) => (
+                <button
+                  key={profile.token}
+                  className="secondary"
+                  onClick={() => void selectProfile(profile)}
+                >
+                  {profile.caption}
+                </button>
+              ))}
+            </div>
+          )}
+          {error && <p role="alert">{error}</p>}
           <a className="button" href="/">
             Zur Startseite
           </a>
@@ -357,6 +394,7 @@ export default function RoomView({
             (item) => item.token !== secret.current,
           )}
           selectProfile={selectProfile}
+          error={error}
         />
       </main>
     </>
@@ -367,11 +405,13 @@ function Child({
   act,
   profiles,
   selectProfile,
+  error,
 }: {
   room: Room;
   act: Act;
   profiles: Profile[];
   selectProfile: SelectProfile;
+  error: string;
 }) {
   const key = "ws:entwurf:" + room.code + ":" + room.me + ":" + room.round;
   const [initial] = useState(() => {
@@ -389,18 +429,41 @@ function Child({
     [busy, setBusy] = useState(false),
     [ok, setOk] = useState(false),
     [sharing, setSharing] = useState(false),
-    [adding, setAdding] = useState(false),
+    [renaming, setRenaming] = useState(false),
+    [newName, setNewName] = useState(""),
     [nextName, setNextName] = useState(""),
     [changing, setChanging] = useState(false);
+  const nameDialog = useRef<HTMLDialogElement>(null);
   async function switchProfile(profile?: Profile) {
     if (sending.current || changing) return;
     setChanging(true);
-    await selectProfile(profile, nextName);
+    if (await selectProfile(profile, nextName)) nameDialog.current?.close();
     setChanging(false);
   }
   const field = useRef<HTMLTextAreaElement>(null),
     sending = useRef(false),
     me = room.members.find((x) => x.id === room.me)!;
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    const resizeDialog = () => {
+      const dialog = nameDialog.current;
+      if (!viewport || !dialog) return;
+      dialog.style.setProperty("--dialog-height", viewport.height - 24 + "px");
+      dialog.style.setProperty("--dialog-top", viewport.offsetTop + "px");
+      dialog.style.setProperty(
+        "--dialog-bottom",
+        Math.max(0, window.innerHeight - viewport.offsetTop - viewport.height) +
+          "px",
+      );
+    };
+    resizeDialog();
+    viewport?.addEventListener("resize", resizeDialog);
+    viewport?.addEventListener("scroll", resizeDialog);
+    return () => {
+      viewport?.removeEventListener("resize", resizeDialog);
+      viewport?.removeEventListener("scroll", resizeDialog);
+    };
+  }, []);
   function saveDraft(value: string) {
     put(key, value);
     try {
@@ -454,6 +517,113 @@ function Child({
           <p>
             Du schreibst als <strong>{label(me)}</strong>
           </p>
+          {room.named && me.may_rename && (
+            <button
+              type="button"
+              className="secondary"
+              disabled={busy || changing}
+              onClick={() => {
+                setNewName(me.name);
+                setRenaming(true);
+              }}
+            >
+              Name ändern
+            </button>
+          )}
+          {renaming && (
+            <form
+              className="joinForm"
+              onSubmit={async (event) => {
+                event.preventDefault();
+                if (!me.may_rename || changing || newName.trim() === me.name)
+                  return;
+                setChanging(true);
+                if (await act("rename", { name: newName })) setRenaming(false);
+                setChanging(false);
+              }}
+            >
+              <label>
+                Neuer Vorname
+                <input
+                  required
+                  maxLength={40}
+                  disabled={!me.may_rename}
+                  value={newName}
+                  onChange={(event) => setNewName(event.target.value)}
+                />
+              </label>
+              {!me.may_rename && (
+                <p role="status">Die Namensänderung ist gesperrt.</p>
+              )}
+              <button
+                disabled={
+                  changing ||
+                  !me.may_rename ||
+                  !newName.trim() ||
+                  newName.trim() === me.name
+                }
+              >
+                Namen speichern
+              </button>
+              <button
+                type="button"
+                className="secondary"
+                disabled={changing}
+                onClick={() => setRenaming(false)}
+              >
+                Abbrechen
+              </button>
+            </form>
+          )}
+          <dialog
+            ref={nameDialog}
+            className="panel editDialog"
+            aria-label="Neues Kind mitmachen lassen"
+            onCancel={(event) => {
+              if (changing) event.preventDefault();
+            }}
+          >
+            <h2>Neues Kind mitmachen lassen</h2>
+            <form
+              className="joinForm"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void switchProfile();
+              }}
+            >
+              {room.named ? (
+                <label>
+                  Dein Vorname
+                  <input
+                    required
+                    maxLength={40}
+                    autoFocus
+                    value={nextName}
+                    onChange={(event) => setNextName(event.target.value)}
+                  />
+                </label>
+              ) : (
+                <p>Du bekommst einen eigenen Tiernamen.</p>
+              )}
+              {error && <p role="alert">{error}</p>}
+              {!room.allow_handoff && (
+                <p role="status">Die iPad-Weitergabe ist ausgeschaltet.</p>
+              )}
+              <div className="tools">
+                <button disabled={busy || changing || !room.allow_handoff}>
+                  Mitmachen
+                </button>
+                <button
+                  type="button"
+                  className="secondary"
+                  disabled={changing}
+                  onClick={() => nameDialog.current?.close()}
+                >
+                  Abbrechen
+                </button>
+              </div>
+            </form>
+          </dialog>
           {room.allow_handoff && (
             <div className="handoff">
               <button
@@ -478,41 +648,17 @@ function Child({
                       {profile.caption}
                     </button>
                   ))}
-                  {adding ? (
-                    <form
-                      className="joinForm"
-                      onSubmit={(event) => {
-                        event.preventDefault();
-                        void switchProfile();
-                      }}
-                    >
-                      {room.named ? (
-                        <label>
-                          Dein Vorname
-                          <input
-                            required
-                            maxLength={40}
-                            value={nextName}
-                            onChange={(event) =>
-                              setNextName(event.target.value)
-                            }
-                          />
-                        </label>
-                      ) : (
-                        <p>Du bekommst einen eigenen Tiernamen.</p>
-                      )}
-                      <button disabled={busy || changing}>Mitmachen</button>
-                    </form>
-                  ) : (
-                    <button
-                      type="button"
-                      className="secondary"
-                      disabled={busy || changing}
-                      onClick={() => setAdding(true)}
-                    >
-                      Neues Kind mitmachen lassen
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    className="secondary"
+                    disabled={busy || changing}
+                    onClick={() => {
+                      nameDialog.current?.showModal();
+                      nameDialog.current?.querySelector("input")?.focus();
+                    }}
+                  >
+                    Neues Kind mitmachen lassen
+                  </button>
                 </div>
               )}
             </div>

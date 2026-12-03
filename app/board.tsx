@@ -1,7 +1,7 @@
 "use client";
 import { useLayoutEffect, useRef, useState, type PointerEvent } from "react";
 import { createPortal } from "react-dom";
-import { Minus, Plus, Scan } from "lucide-react";
+import { Minus, Palette, Pencil, Plus, Scan } from "lucide-react";
 import { type Entry, type Member, label } from "../lib/client";
 import type { Act } from "./room";
 
@@ -44,6 +44,7 @@ export default function Board({
   showNames,
   zoomHost,
   act,
+  edit,
 }: {
   entries: Entry[];
   members: Member[];
@@ -51,8 +52,11 @@ export default function Board({
   showNames: boolean;
   zoomHost: HTMLElement | null;
   act: Act;
+  edit: (entry: Entry, colorOnly?: boolean) => void;
 }) {
   const view = useRef<HTMLDivElement>(null);
+  const world = useRef<HTMLDivElement>(null);
+  const [heights, setHeights] = useState<Record<string, number>>({});
   const cameraRef = useRef(initialCamera);
   const [camera, setCamera] = useState<Camera>(initialCamera);
   const fingers = useRef(new Map<number, Point>());
@@ -85,10 +89,51 @@ export default function Board({
     );
   }
 
-  const left = Math.min(...entries.map((e) => e.x)),
-    top = Math.min(...entries.map((e) => e.y));
-  const right = Math.max(...entries.map((e) => e.x + 192)),
-    bottom = Math.max(...entries.map((e) => e.y + 144));
+  const positions = new Map<string, NotePosition & { height: number }>();
+  for (const entry of [
+    ...entries.filter((e) => e.positioned !== false || pending[e.id]),
+    ...entries.filter((e) => e.positioned === false && !pending[e.id]),
+  ]) {
+    const { x, y: startY } = pending[entry.id] ?? entry;
+    const height = heights[entry.id] ?? 144;
+    let y = startY;
+    if (entry.positioned === false && !pending[entry.id]) {
+      for (const other of [...positions.values()].sort((a, b) => a.y - b.y)) {
+        if (
+          Math.abs(other.x - x) < 204 &&
+          y < other.y + other.height + 12 &&
+          y + height + 12 > other.y
+        )
+          y = other.y + other.height + 12;
+      }
+    }
+    positions.set(entry.id, { id: entry.id, x, y, height });
+  }
+  const boxes = [...positions.values()];
+  const left = Math.min(...boxes.map((e) => e.x)),
+    top = Math.min(...boxes.map((e) => e.y)),
+    right = Math.max(...boxes.map((e) => e.x + 192)),
+    bottom = Math.max(...boxes.map((e) => e.y + e.height));
+  useLayoutEffect(() => {
+    const nodes = world.current?.querySelectorAll<HTMLElement>("[data-note]");
+    if (!nodes) return;
+    const measure = () => {
+      const next: Record<string, number> = {};
+      nodes.forEach((node) => {
+        next[node.dataset.note!] = node.offsetHeight;
+      });
+      setHeights((old) =>
+        Object.keys(old).length === nodes.length &&
+        Object.keys(next).every((id) => old[id] === next[id])
+          ? old
+          : next,
+      );
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    nodes.forEach((node) => observer.observe(node));
+    return () => observer.disconnect();
+  }, [entries]);
   function fit() {
     const el = view.current;
     if (!el) return;
@@ -111,10 +156,15 @@ export default function Board({
       if (autoFit.current) fit();
     });
     observer.observe(el);
-    if (autoFit.current || firstFrame.current) fit();
-    firstFrame.current = false;
+    if (
+      autoFit.current ||
+      (firstFrame.current && boxes.length === Object.keys(heights).length)
+    ) {
+      fit();
+      firstFrame.current = false;
+    }
     return () => observer.disconnect();
-  }, [left, right, top, bottom]);
+  }, [left, right, top, bottom, boxes.length, heights]);
 
   useLayoutEffect(() => {
     const el = view.current;
@@ -170,14 +220,18 @@ export default function Board({
       gesture.current = a ? { kind: "pan", camera: current, start: a } : null;
   }
   function down(ev: PointerEvent<HTMLDivElement>) {
-    if (ev.button !== 0) return;
+    if (
+      ev.button !== 0 ||
+      (ev.target as Element).closest("[data-note-control]")
+    )
+      return;
     const at = point(ev);
     fingers.current.set(ev.pointerId, at);
     ev.currentTarget.setPointerCapture(ev.pointerId);
     autoFit.current = false;
     const id = (ev.target as Element).closest<HTMLElement>("[data-note]")
       ?.dataset.note;
-    const note = id && (pending[id] ?? entries.find((e) => e.id === id));
+    const note = id && positions.get(id);
     if (fingers.current.size === 1 && note) {
       gesture.current = {
         kind: "note",
@@ -324,6 +378,7 @@ export default function Board({
       >
         <div
           className="boardWorld"
+          ref={world}
           style={{
             transform:
               "translate(" +
@@ -336,25 +391,52 @@ export default function Board({
           }}
         >
           {entries.map((e) => {
-            const at = preview?.id === e.id ? preview : (pending[e.id] ?? e);
+            const at =
+              preview?.id === e.id ? preview : (positions.get(e.id) ?? e);
             const author = members.find((m) => m.id === e.member);
             return (
-              <button
+              <div
                 key={e.id}
                 data-note={e.id}
-                className={"note n" + (e.id.charCodeAt(0) % 4)}
+                className={"note noteColor " + (e.color ?? "yellow")}
                 style={{
                   left: at.x,
                   top: at.y,
                   zIndex: preview?.id === e.id ? 2 : 1,
                 }}
-                onClick={(ev) => {
-                  if (ev.detail === 0) setDetail(e.id);
-                }}
               >
-                <span>{e.body}</span>
-                {showNames && author && <small>{label(author)}</small>}
-              </button>
+                <button
+                  type="button"
+                  className="noteText"
+                  onClick={(event) => {
+                    if (event.detail === 0) setDetail(e.id);
+                  }}
+                >
+                  <span>{e.body}</span>
+                  {showNames && !e.member && <small>Karte der Lehrkraft</small>}
+                  {showNames && author && <small>{label(author)}</small>}
+                </button>
+                <div className="noteActions" data-note-control>
+                  <button
+                    type="button"
+                    onClick={() => edit(e, true)}
+                    aria-label={
+                      e.member ? "Zettelfarbe ändern" : "Kartenfarbe ändern"
+                    }
+                  >
+                    <Palette size={17} />
+                  </button>
+                  {!e.member && (
+                    <button
+                      type="button"
+                      onClick={() => edit(e)}
+                      aria-label="Karte bearbeiten"
+                    >
+                      <Pencil size={17} />
+                    </button>
+                  )}
+                </div>
+              </div>
             );
           })}
         </div>

@@ -125,7 +125,6 @@ header {
 .row,
 .tools,
 .sectionHead,
-.member,
 .switch,
 .check,
 .sort,
@@ -306,7 +305,6 @@ label {
 .row,
 .tools,
 .sectionHead,
-.member,
 .sort {
   gap: 10px;
 }
@@ -648,8 +646,7 @@ body:has(.qrDialog[open]) {
   font-size: 1.7rem;
   letter-spacing: 0.12em;
 }
-.sectionHead,
-.member {
+.sectionHead {
   justify-content: space-between;
 }
 .sectionHead h2 {
@@ -685,10 +682,20 @@ body:has(.qrDialog[open]) {
   padding: 10px 2px;
 }
 .words article {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 12px;
+}
+.wordActions {
+  display: grid;
+  grid-template-columns: repeat(2, 44px);
+  gap: 6px;
+}
+.wordActions button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
 }
 .words strong,
 .word,
@@ -742,43 +749,142 @@ h2 small {
   background-size: 16px 16px;
   border-radius: 12px;
 }
+.noteColor {
+  background: #fbe4a3;
+  color: #193d34;
+}
+.noteColor.mint {
+  background: #cbe6d8;
+  color: #193d34;
+}
+.noteColor.pink {
+  background: #f6cfc1;
+}
+.noteColor.lavender {
+  background: #d9ddfa;
+}
+.noteColor.green {
+  background: #aec796;
+}
+.noteColor.red {
+  background: #e5a099;
+}
 .note {
   position: absolute;
   width: 192px;
-  height: 144px;
-  align-items: flex-start;
-  justify-content: space-between;
-  flex-direction: column;
-  color: #193d34;
-  font: 750 1.16rem var(--display);
+  min-height: 144px;
+  display: grid;
+  border-radius: 10px;
   box-shadow: 0 3px 4px #29442320;
-  text-align: left;
   user-select: none;
   -webkit-user-select: none;
+}
+.noteText {
+  width: 100%;
+  min-height: 144px;
+  align-items: flex-start;
+  justify-content: flex-start;
+  flex-direction: column;
+  padding: 12px 12px 47px;
+  color: inherit;
+  background: transparent;
+  font: 750 1.16rem var(--display);
+  text-align: left;
   cursor: grab;
 }
-.note span {
+.noteText span,
+.note small {
   max-width: 100%;
-  overflow: hidden;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
 .note small {
   display: block;
-  color: #344e40;
+  color: #263e33;
   font-size: 0.82rem;
 }
-.n0 {
-  background: #fbe4a3;
+.noteActions {
+  position: absolute;
+  bottom: 1px;
+  right: 1px;
+  display: flex;
+  gap: 4px;
 }
-.n1 {
-  background: #cbe6d8;
+.noteActions button {
+  padding: 0;
+  min-width: 44px;
+  min-height: 44px;
+  color: inherit;
+  background: transparent;
 }
-.n2 {
-  background: #f6cfc1;
+.cardTextField {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 16px;
 }
-.n3 {
-  background: #d9ddfa;
+.cardTextField textarea {
+  margin: 0;
+}
+.notePalette {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, 44px);
+  gap: 8px;
+  margin-top: 12px;
+}
+.notePalette button {
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-color: #193d3450;
+}
+.notePalette button[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px currentColor;
+}
+.notePalette button:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+.editDialog {
+  width: min(520px, calc(100% - 24px));
+  max-height: min(90dvh, var(--dialog-height, 90dvh));
+  inset-block: var(--dialog-top, 0px) var(--dialog-bottom, 0px);
+  overflow: auto;
+  color: var(--ink);
+}
+.editDialog::backdrop {
+  background: #12231d99;
+}
+.member {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
+  align-items: start;
+  gap: 10px;
+}
+.member strong,
+.memberActions button {
+  overflow-wrap: anywhere;
+}
+.memberActions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.memberActions.unnamed {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.memberActions button {
+  padding: 7px 8px;
+}
+@media (max-width: 850px) {
+  .member {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 430px) {
+  .memberActions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 .overlay {
   position: fixed;
@@ -981,6 +1087,11 @@ main.project {
 }
 .tafelActions p {
   margin: 0;
+}
+@media (max-width: 650px) {
+  .tafelActions .addCard span {
+    display: none;
+  }
 }
 @media (max-width: 440px) {
   .project .sectionHead {

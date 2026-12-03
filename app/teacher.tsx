@@ -17,6 +17,9 @@ import {
   Monitor,
   Pause,
   Play,
+  Palette,
+  Pencil,
+  Plus,
   QrCode,
   Settings,
   Share2,
@@ -35,6 +38,7 @@ import {
 } from "../lib/client";
 import type { Act } from "./room";
 import Board from "./board";
+import { TeacherDialog } from "./teacher-dialogs";
 import CreateRoomForm from "./create-room-form";
 import TafelActions from "./tafel-actions";
 import { Header } from "./chrome";
@@ -43,6 +47,7 @@ type Rows = {
   members: Member[];
   show: boolean;
   showNames: boolean;
+  edit: (entry: Entry, colorOnly?: boolean) => void;
   act: Act;
 };
 function InviteRoster({ members }: { members: Member[] }) {
@@ -131,20 +136,43 @@ class WordList extends Component<Rows> {
             <article id={"w" + e.id} key={e.id}>
               <div>
                 <strong>{e.body}</strong>
+                {this.props.showNames && !e.member && (
+                  <small>Karte der Lehrkraft</small>
+                )}
                 {this.props.showNames && m && <small>{label(m)}</small>}
               </div>
-              {!this.props.show && (
+              <div className="wordActions">
                 <button
-                  className="icon"
-                  aria-label={"Beitrag entfernen: " + e.body}
-                  onClick={() => {
-                    if (confirm("Diesen Beitrag entfernen?"))
-                      void this.props.act("remove", { id: e.id });
-                  }}
+                  className={"noteColor " + (e.color ?? "yellow")}
+                  onClick={() => this.props.edit(e, true)}
+                  aria-label={
+                    e.member ? "Zettelfarbe ändern" : "Kartenfarbe ändern"
+                  }
                 >
-                  <Trash2 size={17} />
+                  <Palette size={17} />
                 </button>
-              )}
+                {!e.member && (
+                  <button
+                    className="secondary"
+                    onClick={() => this.props.edit(e)}
+                    aria-label="Karte bearbeiten"
+                  >
+                    <Pencil size={17} />
+                  </button>
+                )}
+                {!this.props.show && e.member && (
+                  <button
+                    className="icon"
+                    aria-label={"Beitrag entfernen: " + e.body}
+                    onClick={() => {
+                      if (confirm("Diesen Beitrag entfernen?"))
+                        void this.props.act("remove", { id: e.id });
+                    }}
+                  >
+                    <Trash2 size={17} />
+                  </button>
+                )}
+              </div>
             </article>
           );
         })}
@@ -178,7 +206,12 @@ export default function Teacher({
     [copy, setCopy] = useState(false),
     [savingDetails, setSavingDetails] = useState(false),
     [copied, setCopied] = useState(""),
-    [savingHandoff, setSavingHandoff] = useState(false);
+    [savingHandoff, setSavingHandoff] = useState(false),
+    [editor, setEditor] = useState<{
+      entry?: Entry;
+      member?: Member;
+      colorOnly?: boolean;
+    } | null>(null);
   const surface = useRef<HTMLElement>(null);
   const qrDialog = useRef<HTMLDialogElement>(null);
   const [zoomHost, setZoomHost] = useState<HTMLDivElement | null>(null);
@@ -194,9 +227,9 @@ export default function Teacher({
   }, [link]);
   const freeze = frozen?.round === room.round ? frozen : null;
   const entries = freeze
-    ? room.entries.filter((e) => freeze.ids.has(e.id))
+    ? room.entries.filter((e) => !e.member || freeze.ids.has(e.id))
     : room.entries;
-  const memberName = (id: string) => {
+  const memberName = (id: string | null) => {
     const m = room.members.find((x) => x.id === id);
     return m ? label(m) : "";
   };
@@ -227,7 +260,9 @@ export default function Teacher({
     </label>
   );
   const activeMembers = room.members.filter((member) => member.active);
-  const newCount = room.entries.length - entries.length;
+  const newCount =
+    room.entries.filter((e) => e.member).length -
+    entries.filter((e) => e.member).length;
   const freezeLabel = !freeze
     ? "Tafelbild einfrieren"
     : newCount === 0
@@ -235,6 +270,16 @@ export default function Teacher({
       : newCount === 1
         ? "1 neuen Beitrag übernehmen"
         : newCount + " neue Beiträge übernehmen";
+  const addCard = (
+    <button
+      className="secondary addCard"
+      aria-label="Eigene Karte hinzufügen"
+      title="Eigene Karte hinzufügen"
+      onClick={() => setEditor({})}
+    >
+      <Plus size={18} /> <span>Eigene Karte</span>
+    </button>
+  );
   return (
     <>
       {!show && <Header />}
@@ -352,16 +397,43 @@ export default function Teacher({
                   .map((m) => (
                     <div className="member" key={m.id}>
                       <strong>{label(m)}</strong>
-                      <button
-                        className="secondary"
-                        onClick={() =>
-                          void act("mute", { id: m.id, muted: !m.muted })
+                      <div
+                        className={
+                          room.named ? "memberActions" : "memberActions unnamed"
                         }
                       >
-                        {m.muted
-                          ? "Schreibpause beenden"
-                          : "Schreibpause geben"}
-                      </button>
+                        <button
+                          className="secondary"
+                          onClick={() =>
+                            void act("mute", { id: m.id, muted: !m.muted })
+                          }
+                        >
+                          {m.muted
+                            ? "Schreibpause beenden"
+                            : "Schreibpause geben"}
+                        </button>
+                        {room.named && (
+                          <button
+                            className="secondary"
+                            onClick={() =>
+                              void act("allow_rename", {
+                                id: m.id,
+                                allowed: !m.may_rename,
+                              })
+                            }
+                          >
+                            {m.may_rename
+                              ? "Namensänderung sperren"
+                              : "Namensänderung erlauben"}
+                          </button>
+                        )}
+                        <button
+                          className="danger"
+                          onClick={() => setEditor({ member: m })}
+                        >
+                          Kind löschen
+                        </button>
+                      </div>
                     </div>
                   ))}
               </section>
@@ -453,7 +525,7 @@ export default function Teacher({
                     onClick={() => {
                       if (
                         confirm(
-                          room.entries.length +
+                          room.entries.filter((e) => e.member).length +
                             " Beiträge leeren? Alle Kinder bleiben in der Kiste.",
                         )
                       )
@@ -500,7 +572,9 @@ export default function Teacher({
                         setFrozen(null);
                         setRevealed(false);
                       }}
-                    />
+                    >
+                      {addCard}
+                    </TafelActions>
                   </>
                 ) : (
                   <h2>
@@ -508,6 +582,7 @@ export default function Teacher({
                   </h2>
                 )}
                 <div className="collectionActions">
+                  {!show && addCard}
                   <div className="switch">
                     <button
                       aria-pressed={tab === "list"}
@@ -595,6 +670,7 @@ export default function Teacher({
                   zoomHost={zoomHost}
                   show={show}
                   showNames={showNames}
+                  edit={(entry, colorOnly) => setEditor({ entry, colorOnly })}
                   act={act}
                 />
               ) : (
@@ -607,12 +683,21 @@ export default function Teacher({
                     act={act}
                     show={show}
                     showNames={showNames}
+                    edit={(entry, colorOnly) => setEditor({ entry, colorOnly })}
                   />
                 </>
               )}
             </section>
           </div>
         </div>
+        {editor && (
+          <TeacherDialog
+            {...editor}
+            round={room.round}
+            act={act}
+            close={() => setEditor(null)}
+          />
+        )}
       </main>
     </>
   );

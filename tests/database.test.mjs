@@ -171,3 +171,80 @@ test("Zusatz ist optional, änderbar und nur über den Leitungszugang sichtbar",
     await db.close();
   }
 });
+
+test("Namensfreigabe ist einmalig und Lehrkraftkarten bleiben beim Leeren erhalten", async () => {
+  const { db, call } = await database();
+  try {
+    const teacher = await call("create", { motto: "Tafelprobe", named: true });
+    const first = { code: teacher.code, secret: crypto.randomUUID() };
+    const second = { code: teacher.code, secret: crypto.randomUUID() };
+    const original = await call("join", { ...first, name: "Mia" });
+    const other = await call("join", { ...second, name: "Mia" });
+    const entry = crypto.randomUUID();
+    await call("submit", { ...first, id: entry, round: 1, body: "Laub" });
+    await assert.rejects(
+      call("rename", { ...first, name: "Mila" }),
+      /RENAME_LOCKED/,
+    );
+    await call("allow_rename", { ...teacher, id: original.me, allowed: true });
+    await assert.rejects(
+      call("rename", { ...second, name: "Mila" }),
+      /RENAME_LOCKED/,
+    );
+    await assert.rejects(call("rename", { ...first, name: "Mia" }), /NAME/);
+    const outcomes = await Promise.allSettled(
+      ["Mila", "Mira"].map((name) => call("rename", { ...first, name })),
+    );
+    assert.equal(
+      outcomes.filter((item) => item.status === "fulfilled").length,
+      1,
+    );
+    const renamed = await call("read", first);
+    assert.equal(renamed.me, original.me);
+    assert.equal(renamed.members[0].may_rename, false);
+    assert.equal(renamed.entries[0].id, entry);
+    assert.equal((await call("read", second)).members[0].name_number, 2);
+    await call("remove_member", { ...teacher, id: original.me });
+    await assert.rejects(call("read", first), /DENIED/);
+    assert.equal((await call("read", teacher)).entries.length, 1);
+    await call("submit", {
+      ...second,
+      id: crypto.randomUUID(),
+      round: 1,
+      body: "Baum",
+    });
+    await call("remove_member", {
+      ...teacher,
+      id: other.me,
+      with_entries: true,
+    });
+    assert.equal((await call("read", teacher)).entries.length, 1);
+    await call("color_entry", { ...teacher, id: entry, color: "red" });
+    const card = crypto.randomUUID();
+    await call("add_card", {
+      ...teacher,
+      id: card,
+      round: 1,
+      body: "Pflanzen",
+      color: "green",
+    });
+    await call("edit_card", {
+      ...teacher,
+      id: card,
+      body: "Bäume",
+      color: "mint",
+    });
+    await call("move", { ...teacher, id: card, x: 30, y: 600 });
+    await call("clear", { ...teacher, round: 1 });
+    const remaining = (await call("read", teacher)).entries;
+    assert.equal(remaining.length, 1);
+    assert.deepEqual(
+      [remaining[0].id, remaining[0].body, remaining[0].color, remaining[0].y],
+      [card, "Bäume", "mint", 600],
+    );
+    await call("remove", { ...teacher, id: card });
+    assert.equal((await call("read", teacher)).entries.length, 0);
+  } finally {
+    await db.close();
+  }
+});

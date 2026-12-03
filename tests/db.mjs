@@ -14,6 +14,7 @@ export async function database() {
     "20261201093555_named_members.sql",
     "20261202205239_shared_ipads.sql",
     "20261202213420_room_extra.sql",
+    "20261203210143_classroom_feedback.sql",
   ]) {
     await db.exec(
       await readFile(
